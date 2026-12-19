@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>黄金像の神殿</title>
+<meta name="claude:search" content="松明を手に、ジャングルの奥の古代神殿を一人称視点で探索する3Dアドベンチャー。矢の飛ぶ廊下、突き出す槍の床、崩れる床の橋をくぐり抜け、レバーで門を開け、鍵で扉を開けて、最奥の黄金像を手に入れる。像を取ると神殿が崩れ始め、転がる大岩に追われながら出口へ走る。">
+<style>
+:root { --gold: #e8c46a; --ink: #0c0906; --paper: #efe3c8; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #000; color: var(--paper); font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .55) 100%); }
+#hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 22vmin rgb(170 20 10 / .9); }
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(22px, 4vw, 38px); letter-spacing: .2em; color: #b33; }
+#top { position: absolute; left: 18px; top: calc(14px + env(safe-area-inset-top)); display: flex; gap: 18px; align-items: center; font-size: 17px; text-shadow: 0 0 4px #000, 0 0 8px #000; }
+#hp { display: flex; gap: 6px; }
+#hp i { width: 18px; height: 18px; background: #c0392b; transform: rotate(45deg); border: 2px solid #f3d9a4; box-shadow: 0 0 6px #000; }
+#hp i.off { background: transparent; opacity: .45; }
+#loot b { color: var(--gold); font-size: 20px; }
+#keyic { color: var(--gold); border: 1px solid var(--gold); padding: 1px 8px; border-radius: 3px; font-size: 14px; }
+#goal { position: absolute; right: 18px; top: calc(14px + env(safe-area-inset-top)); max-width: 46vw; text-align: right; font-size: 16px; color: #f6e7c2; text-shadow: 0 0 4px #000, 0 0 8px #000; }
+#goal small { display: block; font-size: 12px; opacity: .6; letter-spacing: .3em; }
+#dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgb(255 240 210 / .6); }
+#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 6px 16px; background: rgb(0 0 0 / .55); border: 1px solid rgb(232 196 106 / .6); color: #fbeac4; font-size: 17px; white-space: nowrap; }
+#prompt kbd { font-family: inherit; color: var(--gold); margin-right: 8px; }
+#fork { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 8px 20px; background: rgb(60 25 5 / .7); border: 1px solid rgb(255 170 80 / .7); color: #ffe2b0; font-size: 19px; white-space: nowrap; }
+#fork em { font-style: normal; color: #ffd060; font-size: 22px; }
+#fork.go { background: rgb(20 110 40 / .85); border-color: #9f9; color: #fff; font-size: 26px; transform: translateX(-50%) scale(1.15); }
+#fork.go em { color: #fff; font-size: 30px; }
+#fork.wait { background: rgb(110 40 10 / .8); }
+#fork i { display: inline-block; width: 120px; height: 10px; margin-left: 10px; background: rgb(255 255 255 / .2); vertical-align: middle; }
+#fork i b { display: block; height: 100%; background: #ffb040; }
+#msg { position: absolute; left: 50%; bottom: calc(18% + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font-size: clamp(16px, 2.3vw, 22px); line-height: 1.6; text-shadow: 0 0 4px #000, 0 0 10px #000, 0 0 2px #000; transition: opacity .5s; }
+#timer { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); font-size: 26px; color: #ff8a5c; text-shadow: 0 0 6px #000; font-variant-numeric: tabular-nums; }
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: radial-gradient(ellipse at 50% 40%, rgb(40 26 12 / .82), rgb(0 0 0 / .94)); text-align: center; z-index: 10; }
+.screen h1 { font-size: clamp(34px, 7vw, 68px); letter-spacing: .25em; color: var(--gold); text-shadow: 0 0 18px rgb(232 160 60 / .5); font-weight: 600; }
+.screen p { max-width: 640px; line-height: 1.9; opacity: .9; }
+.screen button { font: inherit; font-size: 20px; letter-spacing: .2em; padding: 12px 34px; color: #1a1006; background: linear-gradient(#f2d48a, #c4973e); border: 0; border-radius: 3px; cursor: pointer; box-shadow: 0 0 20px rgb(232 160 60 / .35); }
+.keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 14px; opacity: .8; text-align: left; }
+.keys b { color: var(--gold); font-weight: 400; }
+.touch .keys { display: none; }
+#touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#stick { position: absolute; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 2px solid rgb(255 240 210 / .35); background: rgb(0 0 0 / .2); }
+#stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgb(255 240 210 / .35); }
+.tb { position: absolute; pointer-events: auto; touch-action: none; width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgb(232 196 106 / .7); background: rgb(0 0 0 / .35); color: #fbeac4; font: inherit; font-size: 16px; }
+.tb:active, .tb.on { background: rgb(232 196 106 / .45); }
+#bJump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
+#bAct { right: calc(116px + env(safe-area-inset-right)); bottom: calc(62px + env(safe-area-inset-bottom)); }
+#bPause { left: calc(14px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); width: 48px; height: 48px; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="vig"></div>
+  <div id="hurt"></div>
+  <div id="dot"></div>
+  <div id="top"><div id="hp"></div><div id="loot">宝石 <b id="gems">0</b> / <span id="gemsAll">0</span></div><div id="keyic" hidden>石の鍵</div></div>
+  <div id="goal"><small>目的</small><span id="goalText"></span></div>
+  <div id="timer" hidden></div>
+  <div id="prompt" hidden></div>
+  <div id="fork" hidden></div>
+  <div id="msg"></div>
+  <div id="fade"></div>
+</div>
+<div id="touch" hidden>
+  <div id="stick" hidden><i></i></div>
+  <button class="tb" id="bAct">調べる</button>
+  <button class="tb" id="bJump">跳ぶ</button>
+  <button class="tb" id="bPause">II</button>
+</div>
+<div id="title" class="screen">
+  <h1>黄金像の神殿</h1>
+  <p>ジャングルの奥で見つかった、地図にない石の神殿。<br>最奥に眠る黄金の像を手に入れ、生きて外へ持ち帰れ。<br>松明の明かりだけが頼りだ。床と壁の仕掛けに気をつけて。</p>
+  <div class="keys"><b>W A S D</b><span>歩く</span><b>マウス</b><span>見回す</span><b>Shift</b><span>走る（押したまま）</span><b>スペース</b><span>跳ぶ（走りながらだと遠くまで）</span><b>E</b><span>調べる・取る・つかまる・乗る</span><b>Esc</b><span>一時停止</span></div>
+  <button id="start">探索を始める</button>
+  <p id="nogl" hidden>このブラウザでは 3D 表示（WebGL2）が使えません。</p>
+</div>
+<div id="pause" class="screen" hidden>
+  <h1>一時停止</h1>
+  <button id="resume">続ける</button>
+</div>
+<div id="end" class="screen" hidden>
+  <h1>生還</h1>
+  <p id="endText"></p>
+  <button id="again">もう一度</button>
+</div>
+<script>
+'use strict';
+// ================================================================
+//  地図
+// ================================================================
+const T = 3, MW = 33, MH = 28, SKY_H = 14, PIT_Y = -10;
+const G = new Array(MW * MH).fill('#');
+const at = (x, z) => (x < 0 || z < 0 || x >= MW || z >= MH) ? '#' : G[z * MW + x];
+const put = (x, z, c) => { G[z * MW + x] = c; };
+const rect = (x0, z0, x1, z1, c) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) put(x, z, c); };
+const inR = (x, z, x0, z0, x1, z1) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+
+rect(11, 1, 19, 5, '.');                       // 黄金像の間
+put(15, 2, 'I'); put(13, 4, 'o'); put(17, 4, 'o'); put(12, 2, 'b'); put(18, 2, 'b');
+put(11, 1, '$'); put(19, 1, '$'); put(11, 5, '$'); put(19, 5, '$');
+put(15, 6, 'D'); put(15, 7, '.'); put(15, 8, 'G');
+rect(9, 9, 21, 14, '.');                       // 大広間
+put(11, 10, 'o'); put(11, 13, 'o'); put(19, 10, 'o'); put(19, 13, 'o');
+put(13, 9, 'b'); put(17, 9, 'b'); put(12, 14, 'b'); put(18, 14, 'b');
+put(21, 9, '$');
+rect(3, 9, 7, 13, 'P');                        // 西：奈落と崩れる床
+put(8, 11, '.'); put(7, 11, 'C'); put(6, 11, '.'); put(5, 11, 'C'); put(4, 11, '.'); put(3, 11, 'C');
+rect(1, 10, 2, 12, '.'); put(2, 10, '$');
+rect(1, 13, 1, 15, '.');                       // 西の奥：浮き袋で渡る大きな縦穴
+rect(1, 16, 9, 20, 'P'); rect(1, 16, 2, 17, '.');   // 浮き袋の岩棚
+rect(9, 15, 9, 18, '.');                       // 広間から覗く低い岩棚
+rect(8, 19, 9, 20, 'H');                       // 高い岩棚（鍵がある）
+rect(22, 11, 28, 11, '.');                     // 東：槍の床
+put(23, 11, '^'); put(25, 11, '^'); put(27, 11, '^'); put(26, 11, '$');
+rect(28, 12, 28, 17, '.'); put(28, 18, 'P');   // トロッコの線路（まっすぐ行くと線路が切れている）
+rect(23, 15, 27, 15, '.'); rect(23, 16, 23, 20, '.'); rect(24, 20, 28, 20, '.'); put(26, 20, 'P'); put(29, 20, 'L');
+rect(14, 15, 16, 20, '.');                     // 南：矢の廊下
+for (const [x, z] of [[15, 16], [14, 17], [16, 17], [15, 18], [14, 19], [16, 19], [15, 20]]) put(x, z, 'd');
+put(14, 15, '$');
+rect(12, 21, 19, 24, '.'); rect(14, 25, 16, 26, 'X');   // 入口
+put(20, 3, 'W'); rect(21, 3, 30, 3, '.'); rect(31, 3, 31, 23, '.'); rect(21, 23, 30, 23, '.'); put(20, 23, 'W');  // 脱出路
+put(31, 8, 'P'); put(31, 16, 'P'); put(25, 23, 'C'); put(31, 12, '$'); put(27, 23, '$');
+
+const isSky = (x, z) => inR(x, z, 12, 21, 19, 24) || inR(x, z, 14, 25, 16, 26);
+function ceilOf(x, z) {
+  if (isSky(x, z)) return SKY_H;
+  if (inR(x, z, 1, 16, 9, 20)) return 16;
+  if (inR(x, z, 9, 9, 21, 14)) return 7;
+  if (inR(x, z, 11, 1, 19, 5)) return 8;
+  if (inR(x, z, 3, 9, 7, 13)) return 6;
+  return 4.5;
+}
+const solidCh = c => c === '#';
+const HIGH = 8;
+const baseFloor = c => (c === 'P' || c === 'C') ? PIT_Y : c === 'H' ? HIGH : 0;
+const cc = i => (i + 0.5) * T;   // マスの中心
+
+// ================================================================
+//  数学
+// ================================================================
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
+function mul3(a, b) { const o = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]; return o; }
+function rotAxis(k, a) {
+  const c = Math.cos(a), s = Math.sin(a), t = 1 - c, [x, y, z] = k;
+  return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+}
+function ortho3(R) {   // 回転の誤差を直す
+  let a = [R[0], R[3], R[6]], b = [R[1], R[4], R[7]];
+  const na = Math.hypot(...a); a = a.map(v => v / na);
+  const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; b = b.map((v, i) => v - d * a[i]);
+  const nb = Math.hypot(...b); b = b.map(v => v / nb);
+  const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]];
+}
+const tr = (R, p, c) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2] + c[0], R[3] * p[0] + R[4] * p[1] + R[5] * p[2] + c[1], R[6] * p[0] + R[7] * p[1] + R[8] * p[2] + c[2]];
+const modelM = (R, p) => new Float32Array([R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, p[0], p[1], p[2], 1]);
+function persp(fovy, asp, n, f) { const t = 1 / Math.tan(fovy / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
+function mul4(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+let seed = 12345;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// ================================================================
+//  形をつくる
+// ================================================================
+class Geo {
+  constructor() { this.a = []; }
+  v(p, n, m) { this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], m); }
+  tri(p0, p1, p2, n0, n1, n2, m) { this.v(p0, n0, m); this.v(p1, n1, m); this.v(p2, n2, m); }
+  quad(p0, p1, p2, p3, n, m) { this.tri(p0, p1, p2, n, n, n, m); this.tri(p0, p2, p3, n, n, n, m); }
+  box(c, s, m, R = I3) {
+    const h = [s[0] / 2, s[1] / 2, s[2] / 2];
+    for (let a = 0; a < 3; a++) for (const sg of [-1, 1]) {
+      const u = (a + 1) % 3, w = (a + 2) % 3, n = [0, 0, 0]; n[a] = sg;
+      const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[a] = sg * h[a]; p[u] = i * h[u]; p[w] = j * h[w]; return tr(R, p, c); });
+      this.quad(pts[0], pts[1], pts[2], pts[3], tr(R, n, [0, 0, 0]), m);
+    }
+  }
+  cyl(c, r, h, seg, m, R = I3, r2 = r, caps = true) {
+    const sl = (r - r2) / h;
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const P = (cs, sn, rr, y) => tr(R, [cs * rr, y, sn * rr], c);
+      const N = (cs, sn) => { const l = Math.hypot(1, sl); return tr(R, [cs / l, sl / l, sn / l], [0, 0, 0]); };
+      const n0 = N(c0, s0), n1 = N(c1, s1);
+      this.tri(P(c0, s0, r, 0), P(c1, s1, r, 0), P(c1, s1, r2, h), n0, n1, n1, m);
+      this.tri(P(c0, s0, r, 0), P(c1, s1, r2, h), P(c0, s0, r2, h), n0, n1, n0, m);
+      if (caps) {
+        const up = tr(R, [0, 1, 0], [0, 0, 0]), dn = tr(R, [0, -1, 0], [0, 0, 0]);
+        if (r2 > 0.001) this.tri(tr(R, [0, h, 0], c), P(c0, s0, r2, h), P(c1, s1, r2, h), up, up, up, m);
+        this.tri(tr(R, [0, 0, 0], c), P(c1, s1, r, 0), P(c0, s0, r, 0), dn, dn, dn, m);
+      }
+    }
+  }
+  sphere(c, r, m, seg = 16, ring = 10, bump = 0, R = I3) {
+    const P = (i, j) => {
+      const th = j / ring * Math.PI, ph = i / seg * Math.PI * 2;
+      const d = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)];
+      let rr = r;
+      if (bump) rr *= 1 + bump * (Math.sin(d[0] * 5.1 + d[1] * 2.3) * Math.sin(d[2] * 4.7 + 1.3) + 0.5 * Math.sin(d[1] * 9.3 + d[0] * 3.1));
+      return [d, d.map(v => v * rr)];
+    };
+    for (let j = 0; j < ring; j++) for (let i = 0; i < seg; i++) {
+      const [n00, p00] = P(i, j), [n10, p10] = P(i + 1, j), [n11, p11] = P(i + 1, j + 1), [n01, p01] = P(i, j + 1);
+      const T_ = p => tr(R, p, c), N_ = n => tr(R, n, [0, 0, 0]);
+      this.tri(T_(p00), T_(p10), T_(p11), N_(n00), N_(n10), N_(n11), m);
+      this.tri(T_(p00), T_(p11), T_(p01), N_(n00), N_(n11), N_(n01), m);
+    }
+  }
+  octa(c, r, m) {
+    const V = [[r, 0, 0], [-r, 0, 0], [0, r * 1.4, 0], [0, -r * 1.4, 0], [0, 0, r], [0, 0, -r]];
+    const F = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]];
+    for (const [a, b, d] of F) {
+      const A = V[a], B = V[b], D = V[d];
+      const u = B.map((v, i) => v - A[i]), w = D.map((v, i) => v - A[i]);
+      let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const l = Math.hypot(...n); n = n.map(v => v / l);
+      this.tri(A.map((v, i) => v + c[i]), B.map((v, i) => v + c[i]), D.map((v, i) => v + c[i]), n, n, n, m);
+    }
+  }
+}
+// 材質の番号（シェーダーと合わせる）
+const M_WALL = 0, M_FLOOR = 1, M_CEIL = 2, M_ROCK = 3, M_CRACK = 4, M_CARVE = 5, M_GOLD = 6, M_WOOD = 7, M_BRONZE = 8,
+  M_SKY = 9, M_JUNGLE = 10, M_BOULDER = 11, M_GEM = 12, M_BONE = 13, M_SPIKEFLOOR = 14, M_DARK = 15, M_CLOTH = 16, M_SKIN = 17;
+
+// ================================================================
+//  WebGL
+// ================================================================
+const cv = document.getElementById('view');
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+
+const VS_MAIN = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aM;
+uniform mat4 uVP, uModel;
+out vec3 vW, vN, vO, vNO; flat out int vMat;
+void main(){ vec4 w = uModel*vec4(aP,1.); vW=w.xyz; vN=mat3(uModel)*aN; vO=aP; vNO=aN; vMat=int(aM+.5); gl_Position=uVP*w; }`;
+
+const NOISE = `
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),u.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x), u.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.2); a*=.5; } return s/.94; }
+`;
+
+const FS_MAIN = `#version 300 es
+precision highp float;
+in vec3 vW, vN, vO, vNO; flat in int vMat;
+uniform vec3 uEye; uniform float uTime;
+uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uLR[8]; uniform int uLN;
+uniform sampler2D uMap; uniform float uCell;
+uniform vec3 uTint; uniform float uDyn, uEmis, uFog, uExpo;
+uniform vec3 uSunC, uSunD, uSkyC, uFogC;
+uniform mat4 uModel;
+out vec4 o;
+${NOISE}
+vec2 bond(vec2 uv, vec2 sz, out vec2 id){ float row=floor(uv.y/sz.y); uv.x += h21(vec2(row,7.))*sz.x; id=vec2(floor(uv.x/sz.x),row); return mod(uv,sz); }
+float edgeD(vec2 f, vec2 sz){ vec2 e=min(f,sz-f); return min(e.x,e.y); }
+float crack(vec2 uv){
+  vec2 g=floor(uv*1.6), f=fract(uv*1.6); float d1=8., d2=8.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 b=vec2(i,j); vec2 r=b+vec2(h21(g+b),h21(g+b+3.1))-f; float d=dot(r,r);
+    if(d<d1){ d2=d1; d1=d; } else if(d<d2) d2=d; }
+  return 1.-smoothstep(0.0,0.05,sqrt(d2)-sqrt(d1));
+}
+float glyph(vec2 uv, float y){
+  if(y<2.35||y>3.15) return 0.;
+  float g = 0.;
+  float border = (1.-smoothstep(.01,.025,abs(y-2.4))) + (1.-smoothstep(.01,.025,abs(y-3.1)));
+  float gx=uv.x/.6, gi=floor(gx); vec2 l=vec2(fract(gx),(y-2.45)/.6);
+  if(l.y>0.&&l.y<1.){ vec2 s=floor(l*4.); vec2 f=fract(l*4.);
+    float on=step(.52,h21(vec2(gi*4.+s.x, s.y+gi*1.7)));
+    float inset=smoothstep(.08,.2,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+    g = on*inset*step(.12,l.x)*step(l.x,.88); }
+  return max(g,border);
+}
+float hgt(int m, vec2 uv, vec3 p){
+  if(m==0||m==5){ vec2 id; vec2 sz=vec2(1.5,.75); vec2 f=bond(uv,sz,id); float e=edgeD(f,sz);
+    float h = smoothstep(0.,.06,e)*.03 + fbm(uv*4.+id*3.1)*.02 + vnoise(uv*26.)*.004 - smoothstep(.72,.9,fbm(uv*2.3+id))*.03;
+    if(m==0 && uDyn<.5) h -= glyph(uv,p.y)*.018;
+    if(m==5){ vec2 c=uv-floor(uv/1.)-.5; float r=length(c); h -= (1.-smoothstep(.0,.02,abs(r-.3)))*.012 + (1.-smoothstep(.0,.02,abs(r-.18)))*.01; }
+    return h; }
+  if(m==1||m==4||m==14){ vec2 id; vec2 sz=vec2(1.5); vec2 f=bond(uv,sz,id); float e=edgeD(f,sz);
+    float h = smoothstep(0.,.04,e)*.02 + fbm(uv*3.+id)*.014 + vnoise(uv*30.)*.003;
+    if(m==4) h -= crack(uv)*.03;
+    if(m==14){ vec2 g=fract(uv/.75)-.5; h -= (1.-smoothstep(.07,.1,length(g)))*.05; }
+    return h; }
+  if(m==2||m==3||m==11) return fbm(uv*1.3)*.15 + fbm(uv*5.)*.04;
+  if(m==7) return vnoise(vec2(uv.x*40.,uv.y*2.))*.004;
+  if(m==10) return fbm(uv*3.)*.1;
+  return vnoise(uv*20.)*.002;
+}
+vec3 albedo(int m, vec2 uv, vec3 p, float sky, out float rough, out float metal, out vec3 emis){
+  rough=.85; metal=0.; emis=vec3(0);
+  if(m==0||m==5){ vec2 id; vec2 sz=vec2(1.5,.75); vec2 f=bond(uv,sz,id); float e=edgeD(f,sz);
+    vec3 base=vec3(.50,.42,.31)*(.72+.45*h21(id+3.))*(.78+.4*fbm(uv*1.5+id));
+    vec3 c=mix(vec3(.2,.17,.13), base, smoothstep(.01,.04,e));
+    c*=.85+.15*vnoise(vec2(uv.x*6.,uv.y*.4));
+    if(uDyn<.5){ c*=mix(.62,1.,smoothstep(0.,1.3,p.y)); c*=1.-glyph(uv,p.y)*.35;
+      float moss=smoothstep(.5,.72,fbm(uv*.7+11.))*clamp(sky*1.6+.45*(1.-smoothstep(0.,1.6,p.y)),0.,1.);
+      c=mix(c,vec3(.15,.23,.07)*(.7+.5*vnoise(uv*9.)),moss); }
+    if(m==5) c*=vec3(.95,.92,.88);
+    return c; }
+  if(m==1||m==4||m==14){ vec2 id; vec2 sz=vec2(1.5); vec2 f=bond(uv,sz,id); float e=edgeD(f,sz);
+    vec3 c=vec3(.46,.40,.31)*(.75+.4*h21(id+9.))*(.8+.35*fbm(uv*1.2+id));
+    c=mix(c,vec3(.56,.5,.42),smoothstep(.45,.8,fbm(uv*.6+5.))*.5);
+    c=mix(vec3(.16,.13,.1),c,smoothstep(.0,.035,e));
+    float moss=smoothstep(.55,.75,fbm(uv*.5+3.))*clamp(sky*1.5,0.,1.); c=mix(c,vec3(.14,.2,.07),moss);
+    if(m==4) c*=1.-crack(uv)*.7;
+    if(m==14){ vec2 g=fract(uv/.75)-.5; c*=mix(.08,1.,smoothstep(.07,.1,length(g))); }
+    rough=.75; return c; }
+  if(m==2) return vec3(.24,.21,.17)*(.7+.5*fbm(uv*.8));
+  if(m==3) return vec3(.2,.17,.14)*(.6+.6*fbm(uv*1.1));
+  if(m==6){ rough=.28; metal=1.; return vec3(1.,.74,.32)*(.8+.2*vnoise(uv*12.)); }
+  if(m==7) return vec3(.3,.19,.1)*(.7+.4*vnoise(vec2(uv.x*40.,uv.y*2.)));
+  if(m==8){ rough=.45; metal=.7; vec3 c=vec3(.5,.33,.19); return mix(c,vec3(.22,.38,.32),smoothstep(.5,.75,fbm(uv*3.))*.7); }
+  if(m==9){ float leaf=smoothstep(.42,.62,fbm(uv*.22+uTime*.01)); emis=mix(vec3(1.6,1.75,1.9)*2.4, vec3(.12,.3,.06)*1.6, leaf); return vec3(0); }
+  if(m==10){ vec3 c=vec3(.12,.26,.07)*(.45+.9*fbm(uv*2.5)); emis=c*.9; return c; }
+  if(m==11) return vec3(.38,.33,.27)*(.65+.5*fbm(uv*.9));
+  if(m==12){ rough=.08; emis=uTint*uEmis; return uTint*.25; }
+  if(m==13) return vec3(.72,.67,.55)*(.8+.3*vnoise(uv*14.));
+  if(m==15) return vec3(.01);
+  if(m==16) return vec3(.07,.05,.04)*(.7+.6*vnoise(uv*30.));
+  if(m==17){ rough=.55; return vec3(.74,.56,.38)*(.75+.35*fbm(uv*4.))*(1.-.3*smoothstep(.6,.85,vnoise(uv*6.))); }
+  return vec3(.5);
+}
+float solidAt(ivec2 c){ if(c.x<0||c.y<0||c.x>=textureSize(uMap,0).x||c.y>=textureSize(uMap,0).y) return 1.; return step(.9,texelFetch(uMap,c,0).r); }
+float aoMap(vec3 p, vec3 n){
+  vec3 q=p+n*.05; ivec2 ci=ivec2(floor(q.xz/uCell)); float d=9.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    ivec2 c=ci+ivec2(i,j); if(solidAt(c)<.5) continue;
+    vec2 lo=vec2(c)*uCell, hi=lo+uCell, ctr=(lo+hi)*.5;
+    if(dot(vec3(ctr.x-q.x,0.,ctr.y-q.z),n) < -.01) continue;
+    vec2 dd=max(max(lo-q.xz,q.xz-hi),0.); d=min(d,length(dd)); }
+  return mix(.35,1.,smoothstep(0.,1.3,d));
+}
+float vis(vec3 p, vec3 lp){
+  vec2 a=p.xz/uCell, b=lp.xz/uCell, d=b-a;
+  ivec2 c=ivec2(floor(a)), e=ivec2(floor(b));
+  vec2 st=sign(d), ad=max(abs(d),vec2(1e-5)), inv=1./ad;
+  vec2 tM=(st*(vec2(c)-a)+max(st,0.))*inv; tM=mix(vec2(1e9),tM,abs(st)); vec2 tD=inv;
+  float v=1.;
+  for(int k=0;k<26;k++){
+    vec4 t=texelFetch(uMap,c,0);
+    if(t.r>.9) return 0.;
+    if(t.r>.4){ vec2 ctr=vec2(c)+.5; float pd=length(a-ctr)*uCell;
+      if(pd>.9){ vec2 ab=b-a; float h=clamp(dot(ctr-a,ab)/dot(ab,ab),0.,1.); float dist=length(a+ab*h-ctr)*uCell; v=min(v,smoothstep(.55,.85,dist)); } }
+    if(c==e) break;
+    if(tM.x<tM.y){ tM.x+=tD.x; c.x+=int(st.x); } else { tM.y+=tD.y; c.y+=int(st.y); }
+  }
+  return v;
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){
+  vec3 P = uDyn>.5 ? vO : vW;
+  vec3 nO = normalize(vNO), an=abs(nO);
+  vec2 uv; vec3 U, Vv;
+  if(an.x>.5){ uv=P.zy; U=vec3(0,0,1); Vv=vec3(0,1,0); }
+  else if(an.y>.5){ uv=P.xz; U=vec3(1,0,0); Vv=vec3(0,0,1); }
+  else { uv=P.xy; U=vec3(1,0,0); Vv=vec3(0,1,0); }
+  float sky = texture(uMap, vW.xz/uCell/vec2(textureSize(uMap,0))).g;
+  float e=.008; float h0=hgt(vMat,uv,P);
+  float hu=(hgt(vMat,uv+vec2(e,0),P+U*e)-h0)/e, hv=(hgt(vMat,uv+vec2(0,e),P+Vv*e)-h0)/e;
+  vec3 nb=normalize(nO-(hu*U+hv*Vv)*.9);
+  vec3 N=normalize(mat3(uModel)*nb), Ng=normalize(vN);
+  float rough, metal; vec3 emis;
+  vec3 alb=albedo(vMat,uv,P,sky,rough,metal,emis)*uTint; alb=pow(alb,vec3(2.2));
+  vec3 V=normalize(uEye-vW); float dist=length(uEye-vW);
+  float ao = uDyn>.5 ? 1. : aoMap(vW,Ng);
+  if(uDyn<.5 && abs(Ng.y)<.5) ao*=mix(.55,1.,smoothstep(0.,1.,vW.y));
+  ao*=mix(.75,1.,smoothstep(-.03,.02,h0));
+  float shin=mix(6.,180.,pow(1.-rough,2.));
+  vec3 F0=mix(vec3(.04),alb,metal);
+  vec3 dif=vec3(0), spc=vec3(0);
+  for(int i=0;i<8;i++){ if(i>=uLN) break;
+    vec3 L=uLP[i]-vW; float d2=dot(L,L), d=sqrt(d2); L/=d;
+    float att=(1.-smoothstep(uLR[i]*.55,uLR[i],d))/(1.+d2*.55);
+    if(att<.001) continue;
+    float nl=max(dot(N,L),0.)*smoothstep(-.05,.1,dot(Ng,L)); if(nl<=0.) continue;
+    float v = i==0 ? 1. : vis(vW+Ng*.06, uLP[i]);
+    vec3 lc=uLC[i]*att*v; dif+=lc*nl;
+    vec3 H=normalize(L+V); spc+=lc*nl*pow(max(dot(N,H),0.),shin)*(shin+8.)/25.;
+  }
+  float sk=smoothstep(.55,.95,sky);
+  dif += uSunC*max(dot(N,uSunD),0.)*sk;
+  vec3 amb = vec3(.0035,.0027,.002) + uSkyC*pow(sky,1.3)*(.55+.45*N.y);
+  vec3 col = alb*(1.-metal)*(dif*mix(.6,1.,ao) + amb*ao);
+  col += spc*F0;
+  col += metal*alb*(amb*2.5+dif*.15);
+  col += emis;
+  col += uLC[0]*.006*atan(dist*.8);
+  float f=1.-exp(-dist*uFog); col=mix(col,uFogC+uSkyC*sky*sky*.12,f);
+  col=aces(col*uExpo); col=pow(col,vec3(1./2.2));
+  col+=(h21(gl_FragCoord.xy+fract(uTime)*91.)-.5)/180.;
+  o=vec4(col,1.);
+}`;
+
+const VS_FX = `#version 300 es
+layout(location=0) in vec2 aC;
+uniform mat4 uVP; uniform vec3 uPos, uR, uU; uniform vec2 uSz;
+out vec2 vUV;
+void main(){ vUV=aC; vec3 w=uPos+uR*aC.x*uSz.x+uU*aC.y*uSz.y; gl_Position=uVP*vec4(w,1.); }`;
+const FS_FX = `#version 300 es
+precision highp float;
+in vec2 vUV; uniform int uMode; uniform float uTime, uSeed, uAlpha; uniform vec3 uCol;
+out vec4 o;
+${NOISE}
+void main(){
+  vec2 uv=vUV;
+  if(uMode==0){
+    float y=uv.y;
+    float n1=fbm(vec2(uv.x*1.6+uSeed, y*2.4-uTime*3.2+uSeed));
+    float x=uv.x*1.9+(n1-.5)*.9*y;
+    float w=mix(.62,.0,pow(clamp(y,0.,1.),.75));
+    float body=(1.-smoothstep(w*.45,w+.06,abs(x)))*smoothstep(0.,.1,y);
+    float tip=1.-smoothstep(.3,.92,y+(n1-.5)*.55);
+    float fl=body*tip;
+    vec3 c=vec3(1.,.32,.05)*fl*1.3+vec3(1.,.82,.5)*pow(fl,3.)*1.4;
+    float glow=exp(-(uv.x*uv.x*3.+(y-.3)*(y-.3)*7.))*(1.-uv.x*uv.x)*sin(3.14159*clamp(y,0.,1.));
+    c+=vec3(1.,.42,.12)*glow*.22;
+    o=vec4(c*uAlpha,0.);
+  } else {
+    float a=pow(1.-abs(uv.x),2.)*smoothstep(0.,.3,uv.y)*(1.-smoothstep(.55,1.,uv.y));
+    a*=.55+.45*vnoise(vec2(uv.x*3.+uTime*.15+uSeed,uv.y*1.5));
+    o=vec4(uCol*a*uAlpha,0.);
+  }
+}`;
+
+const VS_PT = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in float aS; layout(location=2) in vec4 aC;
+uniform mat4 uVP; uniform float uPx;
+out vec4 vC;
+void main(){ gl_Position=uVP*vec4(aP,1.); gl_PointSize=clamp(aS*uPx/gl_Position.w,1.,256.); vC=aC; }`;
+const FS_PT = `#version 300 es
+precision highp float;
+in vec4 vC; out vec4 o;
+void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.05,d); o=vec4(vC.rgb*a, vC.a*a); }`;
+
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const cache = {};
+  p.u = n => (n in cache) ? cache[n] : (cache[n] = gl.getUniformLocation(p, n));
+  return p;
+}
+function upload(geo) {
+  const data = new Float32Array(geo.a);
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  gl.bindVertexArray(null);
+  return { vao, n: data.length / 7 };
+}
+
+// ================================================================
+//  仕掛けと物
+// ================================================================
+const gems = [], braziers = [], plates = [], spikes = [], cracks = [], pillars = [];
+let pedestal, keyItem, lever, gate, door, secrets = [];
+for (let z = 0; z < MH; z++) for (let x = 0; x < MW; x++) {
+  const c = at(x, z), X = cc(x), Z = cc(z);
+  if (c === '$') gems.push({ x: X, z: Z, y: 1.0, got: false, col: [[1, .15, .1], [.15, 1, .3], [.2, .45, 1]][gems.length % 3] });
+  if (c === 'b') braziers.push({ x: X, z: Z, y: 0, seed: rnd() * 10 });
+  if (c === 'd') plates.push({ cx: x, cz: z, x: X, z: Z, timer: -1, cool: 0, press: 0, side: plates.length % 2 });
+  if (c === '^') spikes.push({ cx: x, cz: z, x: X, z: Z, phase: spikes.length * 0.87, h: -1, warned: false });
+  if (c === 'C') cracks.push({ cx: x, cz: z, x: X, z: Z, st: 0, t: 0, y: 0, vy: 0, rot: 0 });
+  if (c === 'o') pillars.push({ x: X, z: Z, r: 0.72 });
+  if (c === 'I') pedestal = { x: X, z: Z };
+  if (c === 'L') lever = { cx: x, cz: z, x: X, z: Z, a: 0.75, pulled: false };
+  if (c === 'G') gate = { cx: x, cz: z, x: X, z: Z, y: 0, target: 0 };
+  if (c === 'D') door = { cx: x, cz: z, x: X, z: Z, y: 0, target: 0 };
+  if (c === 'W') secrets.push({ cx: x, cz: z, x: X, z: Z, y: 0, target: 0 });
+}
+const crackAt = (x, z) => cracks.find(k => k.cx === x && k.cz === z);
+braziers.push({ x: cc(8), z: cc(20), y: HIGH, seed: 4.2 });
+keyItem = { x: cc(9), z: cc(20), y: HIGH, got: false };
+gems.push({ x: cc(5), z: cc(18) - 1, y: 5.5, got: false, col: [1, .8, .2] });
+
+// ---------- 浮き袋と蒸気 ----------
+const bal = { sx: cc(2) + .6, sz: cc(17) + .6, held: false, ready: true, t: 0, grow: 1, away: null };
+const vents = [{ x: cc(4), z: cc(18) - .8, ph: 0, s: 0 }, { x: cc(7), z: cc(19) - 1.2, ph: 1.6, s: 0 }];
+const BAL_UP = 2.7;   // 手から浮き袋の中心まで
+
+// ---------- トロッコの線路 ----------
+function mkPath(nodes, r) {
+  const pts = [nodes[0]];
+  for (let i = 1; i < nodes.length - 1; i++) {
+    const [p0, p1, p2] = [nodes[i - 1], nodes[i], nodes[i + 1]];
+    const l1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), l2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const A = [p1[0] - (p1[0] - p0[0]) / l1 * r, p1[1] - (p1[1] - p0[1]) / l1 * r], B = [p1[0] + (p2[0] - p1[0]) / l2 * r, p1[1] + (p2[1] - p1[1]) / l2 * r];
+    for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; pts.push([u * u * A[0] + 2 * u * t * p1[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p1[1] + t * t * B[1]]); }
+  }
+  pts.push(nodes[nodes.length - 1]);
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, len, total: len[len.length - 1] };
+}
+function pathAt(p, s) {
+  s = clamp(s, 0, p.total);
+  let i = 1; while (i < p.len.length - 1 && p.len[i] < s) i++;
+  const a = p.pts[i - 1], b = p.pts[i], L = (p.len[i] - p.len[i - 1]) || 1, t = (s - p.len[i - 1]) / L;
+  return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L };
+}
+const PL = mkPath([[28, 11], [28, 15], [23, 15], [23, 20], [28, 20]].map(([x, z]) => [cc(x), cc(z)]), 1.4);   // 左へ曲がる道（レバーへ）
+const PS = mkPath([[cc(28), cc(11)], [cc(28), cc(15)], [cc(28), cc(18) + .6]], 1.4);                          // まっすぐ（線路が切れて奈落へ）
+const J_LOCK = 4 * T - 1.6;   // ここを過ぎたら分かれ道は選べない
+const cart = { ride: false, at: 'start', s: 0, v: 0, h: 0, vh: 0, fall: 0, dir: 1, left: false, path: PS, x: 0, z: 0, dx: 0, dz: 1, hd: 0, clack: 0 };
+function placeCart() { const q = pathAt(cart.path, cart.s); cart.x = q.x; cart.z = q.z; if (q.dx || q.dz) { cart.dx = q.dx; cart.dz = q.dz; } }
+function resetCart() { Object.assign(cart, { ride: false, at: 'start', s: 0, v: 0, h: 0, vh: 0, fall: 0, dir: 1, left: false, path: PS }); placeCart(); }
+resetCart();
+
+// ---------- 動かない部分 ----------
+function buildStatic() {
+  const g = new Geo();
+  for (let z = 0; z < MH; z++) for (let x = 0; x < MW; x++) {
+    const c = at(x, z); if (solidCh(c)) continue;
+    const x0 = x * T, x1 = x0 + T, z0 = z * T, z1 = z0 + T;
+    const fy = baseFloor(c), cy = ceilOf(x, z), sky = isSky(x, z);
+    const fm = c === 'P' || c === 'C' || c === 'H' ? M_ROCK : c === '^' ? M_SPIKEFLOOR : M_FLOOR;
+    g.quad([x0, fy, z0], [x1, fy, z0], [x1, fy, z1], [x0, fy, z1], [0, 1, 0], fm);
+    g.quad([x0, cy, z0], [x1, cy, z0], [x1, cy, z1], [x0, cy, z1], [0, -1, 0], sky ? M_SKY : M_CEIL);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = at(x + dx, z + dz);
+      let a, b;   // この辺の両端
+      if (dx === 1) { a = [x1, z0]; b = [x1, z1]; } else if (dx === -1) { a = [x0, z0]; b = [x0, z1]; }
+      else if (dz === 1) { a = [x0, z1]; b = [x1, z1]; } else { a = [x0, z0]; b = [x1, z0]; }
+      const face = (y0, y1, n, m) => g.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, m);
+      const inward = [-dx, 0, -dz], outward = [dx, 0, dz];
+      if (solidCh(nc)) {
+        const wm = (c === 'X' || (sky && z >= 25)) ? M_JUNGLE : M_WALL;
+        face(fy, cy, inward, wm);
+        if (sky && c !== 'X' && cy > 9) face(9, cy, inward, M_WALL);
+      } else {
+        const nfy = baseFloor(nc);
+        if (nfy < fy) face(nfy, fy, outward, M_ROCK);
+        if (nfy < fy - 1 && c !== 'C') {   // 穴の縁に明るい縁石を並べ、どこで跳ぶか見えるようにする
+          const ex = (a[0] + b[0]) / 2 - dx * .2, ez = (a[1] + b[1]) / 2 - dz * .2;
+          for (let k = 0; k < 4; k++) { const o = (k - 1.5) * .75; g.box([ex + (dz ? o : 0), fy + .04, ez + (dx ? o : 0)], [dx ? .4 : .72, .08 + rnd() * .02, dz ? .4 : .72], M_CARVE); }
+        }
+        const ncy = ceilOf(x + dx, z + dz);
+        if (ncy < cy) face(ncy, cy, inward, sky ? M_WALL : M_WALL);
+      }
+    }
+    // がれき
+    if (c === '.' && !isSky(x, z) && rnd() < 0.45) {
+      const n = 1 + Math.floor(rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => solidCh(at(x + dx, z + dz)));
+        if (!dirs.length) break;
+        const [dx, dz] = dirs[Math.floor(rnd() * dirs.length)];
+        const s = 0.15 + rnd() * 0.4;
+        const px = cc(x) + dx * (T / 2 - s / 2 - 0.05) + (dz ? (rnd() - .5) * 2.2 : 0);
+        const pz = cc(z) + dz * (T / 2 - s / 2 - 0.05) + (dx ? (rnd() - .5) * 2.2 : 0);
+        g.box([px, s * 0.35, pz], [s * (1 + rnd()), s * 0.8, s * (0.8 + rnd() * .6)], rnd() < .5 ? M_WALL : M_ROCK, mul3(rotY(rnd() * 6), rotX((rnd() - .5) * .4)));
+      }
+    }
+    if (c === 'P') for (let i = 0; i < 4; i++) g.box([x0 + rnd() * T, PIT_Y + .2, z0 + rnd() * T], [.4 + rnd() * .8, .5, .4 + rnd() * .7], M_ROCK, rotY(rnd() * 6));
+  }
+  // 柱
+  for (const p of pillars) {
+    const cy = ceilOf(Math.floor(p.x / T), Math.floor(p.z / T));
+    g.box([p.x, .2, p.z], [1.6, .4, 1.6], M_WALL); g.box([p.x, .55, p.z], [1.35, .3, 1.35], M_WALL);
+    g.cyl([p.x, .7, p.z], .62, cy - 1.4, 20, M_WALL, I3, .58, false);
+    g.box([p.x, cy - .45, p.z], [1.5, .5, 1.5], M_WALL); g.box([p.x, cy - .8, p.z], [1.2, .2, 1.2], M_WALL);
+  }
+  // かがり火
+  for (const b of braziers) {
+    g.box([b.x, b.y + .45, b.z], [.7, .9, .7], M_CARVE); g.box([b.x, b.y + .05, b.z], [.9, .1, .9], M_WALL);
+    g.cyl([b.x, b.y + .9, b.z], .32, .28, 16, M_BRONZE, I3, .55);
+    g.cyl([b.x, b.y + 1.15, b.z], .4, .05, 16, M_DARK, I3, .4);
+  }
+  // 台座と鍵の台
+  g.box([pedestal.x, .55, pedestal.z], [1.1, 1.1, 1.1], M_CARVE); g.box([pedestal.x, 1.15, pedestal.z], [1.3, .1, 1.3], M_WALL);
+  g.box([keyItem.x, keyItem.y + .45, keyItem.z], [.8, .9, .8], M_CARVE);
+  // 矢の穴
+  for (const p of plates) for (const y of [.75, 1.25, 1.65]) for (const wx of [14 * T + .01, 17 * T - .01]) g.box([wx, y, p.z], [.03, .09, .09], M_DARK);
+  // レバーの台
+  g.box([lever.x + T / 2 - .06, 1.3, lever.z], [.12, .7, .5], M_CARVE);
+  // 縦穴の天井のとがった岩と、浮き袋をつないだ杭
+  for (let z = 16; z <= 20; z++) for (let x = 1; x <= 9; x++) for (let i = 0; i < 4; i++) {
+    const L = .8 + rnd() * .7; g.cyl([x * T + .3 + rnd() * 2.4, 16 - L, z * T + .3 + rnd() * 2.4], .02, L, 6, M_ROCK, I3, .18 + rnd() * .12);
+  }
+  g.cyl([bal.sx, 0, bal.sz], .06, .55, 6, M_WOOD); g.box([bal.sx, .02, bal.sz], [.5, .04, .5], M_ROCK, rotY(.5));
+  // トロッコの線路
+  const rails = (path, s0, s1) => {
+    for (let s = s0; s < s1 - .25; s += .5) {
+      const q = pathAt(path, s + .25); if (floorAt(q.x, q.z) < -50) continue;
+      const Rr = rotY(Math.atan2(q.dx, q.dz));
+      for (const sx of [-.55, .55]) g.box(tr(Rr, [sx, .1, 0], [q.x, 0, q.z]), [.07, .09, .53], M_BRONZE, Rr);
+    }
+    for (let s = s0 + .3; s < s1; s += .75) {
+      const q = pathAt(path, s); if (floorAt(q.x, q.z) < -50) continue;
+      g.box([q.x, .035, q.z], [1.5, .07, .22], M_WOOD, mul3(rotY(Math.atan2(q.dx, q.dz) + (rnd() - .5) * .12), I3));
+    }
+  };
+  rails(PL, 0, PL.total); rails(PS, J_LOCK, PS.total);
+  g.box([cc(28) + 1.3, .35, cc(20)], [.3, .5, 1.7], M_WOOD); g.box([cc(28), .35, cc(11) - 1.3], [1.7, .5, .3], M_WOOD);   // 車止め
+  g.box(tr(rotY(.4), [0, 0, 0], [cc(28) + .5, .05, cc(18) - .3]), [.07, .09, .6], M_BRONZE, mul3(rotY(.4), rotX(.5)));   // 折れた線路
+  // 骸骨
+  const skull = (x, z, yaw) => { g.sphere([x, .16, z], .14, M_BONE, 10, 6, 0); g.box([x + Math.sin(yaw) * .1, .06, z - Math.cos(yaw) * .1], [.14, .06, .1], M_BONE, rotY(yaw));
+    for (let i = 0; i < 3; i++) g.box([x + (rnd() - .5) * .9, .03, z + (rnd() - .5) * .9], [.04, .04, .35 + rnd() * .2], M_BONE, rotY(rnd() * 6)); };
+  skull(cc(22) - .9, cc(11) + 1, .8); skull(cc(14) - .9, cc(18) + .3, 2); skull(cc(8) - .3, cc(11) + 1.1, 4); skull(cc(31) + .8, cc(7) + 1, 1);
+  // 入口の大きな石段と崩れた柱
+  g.box([cc(15), .1, cc(24) + 1.2], [8, .2, .6], M_WALL);
+  g.box([cc(13) - .4, .5, cc(22)], [1.2, 1, 3.4], M_WALL, rotY(.3)); g.cyl([cc(18) + .2, .35, cc(22) + .5], .6, 3.5, 16, M_WALL, mul3(rotY(1.1), rotZ(Math.PI / 2)));
+  return upload(g);
+}
+
+// ---------- 動く物の形 ----------
+function meshes() {
+  const m = {};
+  let g = new Geo(); g.octa([0, 0, 0], .17, M_GEM); m.gem = upload(g);
+  g = new Geo();   // 黄金像
+  g.cyl([0, 0, 0], .2, .08, 16, M_GOLD); g.box([0, .22, 0], [.22, .28, .16], M_GOLD); g.cyl([0, .36, 0], .07, .06, 10, M_GOLD);
+  g.sphere([0, .5, 0], .12, M_GOLD, 14, 10); g.box([0, .6, 0], [.3, .05, .05], M_GOLD); g.box([-.14, .25, .04], [.06, .2, .06], M_GOLD, rotZ(.4)); g.box([.14, .25, .04], [.06, .2, .06], M_GOLD, rotZ(-.4));
+  g.box([-.05, .52, .11], [.03, .02, .02], M_DARK); g.box([.05, .52, .11], [.03, .02, .02], M_DARK);
+  g.a = g.a.map((v, i) => (i % 7 < 3) ? v * 2 : v);
+  m.idol = upload(g);
+  g = new Geo();   // 鍵
+  g.box([0, 0, 0], [.04, .04, .36], M_GOLD); g.cyl([0, -.02, -.24], .09, .04, 12, M_GOLD); g.box([0, 0, .14], [.1, .04, .04], M_GOLD); g.box([0, 0, .1], [.07, .04, .03], M_GOLD);
+  m.key = upload(g);
+  g = new Geo(); g.cyl([0, 0, 0], .05, .9, 8, M_WOOD); g.sphere([0, .95, 0], .09, M_BRONZE, 10, 6); g.cyl([0, -.05, 0], .12, .1, 10, M_BRONZE, rotX(Math.PI / 2)); m.lever = upload(g);
+  g = new Geo(); g.box([0, 2.25, 0], [T, 4.5, .7], M_CARVE); m.slab = upload(g);
+  g = new Geo(); g.box([0, 2.25, 0], [T, 4.5, T], M_WALL); m.block = upload(g);
+  g = new Geo(); g.box([0, 0, 0], [1.6, .1, 1.6], M_CARVE); m.plate = upload(g);
+  g = new Geo(); g.box([0, -.2, 0], [T, .4, T], M_CRACK); m.crack = upload(g);
+  g = new Geo(); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.cyl([(i - 1.5) * .75, 0, (j - 1.5) * .75], .06, .95, 6, M_BRONZE, I3, .002); m.spikes = upload(g);
+  g = new Geo(); g.box([0, 0, 0], [.55, .02, .02], M_WOOD); g.box([.3, 0, 0], [.08, .03, .03], M_BRONZE); g.box([-.27, 0, 0], [.06, .05, .005], M_CLOTH); m.dart = upload(g);
+  g = new Geo(); g.sphere([0, 0, 0], 1.35, M_BOULDER, 22, 14, .05); m.boulder = upload(g);
+  g = new Geo(); g.box([0, 0, 0], [.32, .22, .28], M_ROCK); m.rock = upload(g);
+  g = new Geo(); g.cyl([0, -.62, 0], .022, .62, 8, M_WOOD, I3, .028); g.cyl([0, -.02, 0], .045, .14, 10, M_CLOTH, I3, .04); m.torch = upload(g);
+  g = new Geo();   // トロッコ（前が +z）
+  g.box([0, .42, 0], [1.3, .08, 1.9], M_WOOD);
+  for (const sx of [-.65, .65]) g.box([sx, .75, 0], [.08, .62, 1.9], M_WOOD);
+  for (const sz of [-.95, .95]) g.box([0, .75, sz], [1.38, .62, .08], M_WOOD);
+  for (const sx of [-.68, .68]) for (const sz of [-.97, .97]) g.box([sx, .75, sz], [.1, .66, .1], M_BRONZE);
+  for (const sz of [-.6, .6]) g.box([0, 1.05, sz], [1.44, .06, .06], M_BRONZE);
+  for (const sx of [-.56, .56]) for (const sz of [-.62, .62]) g.cyl([sx, .22, sz], .22, .1, 12, M_BRONZE, rotZ(Math.PI / 2));
+  m.cart = upload(g);
+  g = new Geo(); g.sphere([0, 0, 0], .75, M_SKIN, 18, 12, .025); g.cyl([0, -.85, 0], .05, .14, 8, M_SKIN, I3, .1); m.balloon = upload(g);
+  g = new Geo(); g.cyl([0, 0, 0], .014, 1, 5, M_WOOD, I3, .014, false); m.rope = upload(g);
+  return m;
+}
+
+// ================================================================
+//  音
+// ================================================================
+const S = {
+  ctx: null,
+  init() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const c = this.ctx = new C();
+    const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = .9; this.master.connect(comp);
+    this.rev = c.createConvolver(); this.rev.buffer = this.impulse(3.2); this.rev.connect(this.master);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0);
+    let br = 0; for (let i = 0; i < d.length; i++) { d[i] = Math.random() * 2 - 1; }
+    this.brown = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const e = this.brown.getChannelData(0);
+    for (let i = 0; i < e.length; i++) { br = (br + .02 * (Math.random() * 2 - 1)) / 1.02; e[i] = br * 3.5; }
+    // 洞窟の風
+    const amb = this.loop(this.brown); const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
+    const ag = c.createGain(); ag.gain.value = .25; amb.connect(lp); lp.connect(ag); ag.connect(this.master); ag.connect(this.rev);
+    const lfo = c.createOscillator(); lfo.frequency.value = .07; const lg = c.createGain(); lg.gain.value = .12; lfo.connect(lg); lg.connect(ag.gain); lfo.start();
+    // 地鳴り・大岩・松明
+    this.rum = this.bus(this.brown, 'lowpass', 90); this.roll = this.bus(this.brown, 'lowpass', 160, true);
+    this.fire = this.bus(this.noise, 'bandpass', 900); this.fire.g.gain.value = .0;
+    this.fireBr = this.bus(this.noise, 'bandpass', 1500, true);
+    this.cartB = this.bus(this.brown, 'lowpass', 260);
+  },
+  bus(buf, type, f, pan) {
+    const c = this.ctx, s = this.loop(buf), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f;
+    const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g);
+    let out = g; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); g.connect(p); out = p; g.p = p; }
+    out.connect(this.master); return { g, f: fl };
+  },
+  loop(buf) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * 1.5); return s; },
+  impulse(sec) {
+    const c = this.ctx, n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+    return b;
+  },
+  out(g, pan, rev) {
+    const c = this.ctx; let n = g;
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); n = p; }
+    n.connect(this.master);
+    if (rev) { const r = c.createGain(); r.gain.value = rev; n.connect(r); r.connect(this.rev); }
+  },
+  hit({ f = 800, f2, q = 1, type = 'lowpass', d = .1, g = .3, pan = 0, rev = .3, at = 0, brown = false }) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at;
+    const s = c.createBufferSource(); s.buffer = brown ? this.brown : this.noise;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
+    const gn = c.createGain(); gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(.0008, t + d);
+    s.connect(fl); fl.connect(gn); this.out(gn, pan, rev); s.start(t, Math.random()); s.stop(t + d + .05);
+  },
+  tone({ f = 440, f2, d = .3, g = .2, type = 'sine', pan = 0, rev = .4, at = 0 }) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    const gn = c.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + .01); gn.gain.exponentialRampToValueAtTime(.0008, t + d);
+    o.connect(gn); this.out(gn, pan, rev); o.start(t); o.stop(t + d + .05);
+  },
+  set(bus, v, f) { if (!this.ctx) return; const t = this.ctx.currentTime; bus.g.gain.setTargetAtTime(v, t, .08); if (f) bus.f.frequency.setTargetAtTime(f, t, .1); },
+  spat(x, y, z) {   // 距離で小さく、左右に振る
+    const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz, y - P.y - 1.6);
+    const pan = (dx * Math.cos(P.yaw) + dz * Math.sin(P.yaw)) / Math.max(d, 1);
+    return { g: 1 / (1 + d * .18), pan: clamp(pan, -1, 1) * .8 };
+  },
+  step(run) { this.hit({ f: run ? 700 : 500, q: .7, d: .09, g: run ? .35 : .22, rev: .25, brown: false }); this.hit({ f: 160, d: .12, g: .3, brown: true, rev: .1 }); },
+  grind(x, y, z, d = 2.5) { const s = this.spat(x, y, z); for (let i = 0; i < 4; i++) this.hit({ f: 140 + i * 30, type: 'lowpass', d: d * (1 - i * .15), g: .9 * s.g, pan: s.pan, brown: true, rev: .5, at: i * .02 }); this.hit({ f: 900, f2: 300, q: 2, type: 'bandpass', d, g: .12 * s.g, pan: s.pan, rev: .4 }); },
+  thud(x, y, z, g = 1) { const s = this.spat(x, y, z); this.hit({ f: 120, d: .6, g: 1.2 * g * s.g, brown: true, pan: s.pan, rev: .6 }); this.hit({ f: 600, d: .15, g: .3 * g * s.g, pan: s.pan, rev: .5 }); },
+  pickup() { [1046, 1318, 1568, 2093].forEach((f, i) => this.tone({ f, d: .9, g: .09, at: i * .07, rev: .7 })); },
+  bigPickup() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone({ f, d: 2, g: .1, type: 'triangle', at: i * .12, rev: .9 })); },
+  hurt() { this.hit({ f: 220, d: .3, g: .9, brown: true, rev: .3 }); this.tone({ f: 180, f2: 90, d: .25, g: .25, type: 'sawtooth', rev: .2 }); },
+  drip() { const s = this.spat(P.x + (Math.random() - .5) * 20, 3, P.z + (Math.random() - .5) * 20); this.tone({ f: 1400 + Math.random() * 900, f2: 500, d: .12, g: .08 * s.g, pan: s.pan, rev: 1.6 }); },
+};
+
+// ================================================================
+//  状態
+// ================================================================
+const P = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: true, air: 0, hp: 3, inv: 0, bob: 0, stepD: 0, lastSafe: [0, 0] };
+const st = { gems: 0, key: false, lever: false, idol: false, won: false, dead: 0, cp: null, t: 0, playT: 0, shake: 0, quake: 0, hallSeen: false, playing: false, paused: false, xMsg: 0, deadMsg: '' };
+const darts = [], debris = [], parts = [];
+const boulder = { on: false, s: 0, v: 0, x: 0, z: 0, R: I3.slice(), path: [], len: [], done: false };
+boulder.path = [[cc(20), cc(3)], [cc(31), cc(3)], [cc(31), cc(23)], [cc(18), cc(23)]];
+{ let acc = 0; boulder.len = [0]; for (let i = 1; i < boulder.path.length; i++) { const [a, b] = [boulder.path[i - 1], boulder.path[i]]; acc += Math.hypot(b[0] - a[0], b[1] - a[1]); boulder.len.push(acc); } }
+
+const keys = {};
+const inp = { mx: 0, mz: 0, look: [0, 0], jump: false, act: false, run: false };
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+const $ = id => document.getElementById(id);
+let msgT = 0;
+function say(text, dur = 4) { $('msg').innerHTML = text; $('msg').style.opacity = 1; msgT = dur; }
+function goal(text) { $('goalText').textContent = text; }
+function hpUI() { $('hp').innerHTML = [0, 1, 2].map(i => `<i class="${i < P.hp ? '' : 'off'}"></i>`).join(''); }
+function gemsUI() { $('gems').textContent = st.gems; $('gemsAll').textContent = gems.length; }
+
+function setCheckpoint(x, z, yaw) { st.cp = { x, z, yaw }; }
+function spawn() {
+  const c = st.cp; P.x = c.x; P.z = c.z; P.y = 0; P.vx = P.vy = P.vz = 0; P.yaw = c.yaw; P.pitch = 0; P.hp = 3; P.inv = 1.5; P.ground = true;
+  for (const k of cracks) { k.st = 0; k.t = 0; k.y = 0; k.vy = 0; k.rot = 0; }
+  darts.length = 0;
+  for (const p of plates) { p.timer = -1; p.cool = 0; }
+  boulder.on = false; boulder.done = false; boulder.s = 0; boulder.v = 0;
+  resetCart(); Object.assign(bal, { held: false, ready: true, away: null, grow: 1 });
+  hpUI();
+}
+function die(why) {
+  if (st.dead || st.won) return;
+  st.dead = 2.2; st.deadMsg = why; S.hurt();
+  $('fade').textContent = why;
+}
+function hurt(n, kx = 0, kz = 0) {
+  if (P.inv > 0 || st.dead) return;
+  P.hp -= n; P.inv = 1.2; hpUI(); S.hurt(); st.shake = Math.max(st.shake, .25);
+  $('hurt').style.transition = 'none'; $('hurt').style.opacity = 1; requestAnimationFrame(() => { $('hurt').style.transition = 'opacity .8s'; $('hurt').style.opacity = 0; });
+  P.vx += kx; P.vz += kz; if (kx || kz) { P.vy = 3.5; P.ground = false; }
+  if (P.hp <= 0) die('力尽きた');
+}
+
+// ================================================================
+//  当たり判定
+// ================================================================
+function floorAt(x, z) {
+  const cx = Math.floor(x / T), cz = Math.floor(z / T), c = at(cx, cz);
+  if (c === '#') return 99;
+  if (c === 'P') return -Infinity;
+  if (c === 'H') return HIGH;
+  if (c === 'C') { const k = crackAt(cx, cz); return k.st >= 2 ? -Infinity : 0; }
+  return 0;
+}
+function boxes(px, pz) {
+  const out = [], cx = Math.floor(px / T), cz = Math.floor(pz / T);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const x = cx + dx, z = cz + dz, c = at(x, z), x0 = x * T, z0 = z * T;
+    if (c === '#') { out.push([x0, z0, x0 + T, z0 + T, -99, 99]); continue; }
+    const f = floorAt(cc(x), cc(z));
+    if (f > P.y + .35 && f < 50) out.push([x0, z0, x0 + T, z0 + T, -99, f]);
+    if (c === 'W') { const s = secrets.find(s => s.cx === x && s.cz === z); if (s.y > -4.3) out.push([x0, z0, x0 + T, z0 + T, s.y, s.y + 4.5]); }
+    if (c === 'G' && gate.y < 1.8) out.push([x0, z0 + T / 2 - .35, x0 + T, z0 + T / 2 + .35, gate.y, 99]);
+    if (c === 'D' && door.y > -2.6) out.push([x0, z0 + T / 2 - .35, x0 + T, z0 + T / 2 + .35, -99, door.y + 4.5]);
+    if (c === 'I') out.push([cc(x) - .6, cc(z) - .6, cc(x) + .6, cc(z) + .6, -99, 1.2]);
+    if (cc(x) === keyItem.x && cc(z) === keyItem.z) out.push([cc(x) - .4, cc(z) - .4, cc(x) + .4, cc(z) + .4, -99, keyItem.y + .9]);
+  }
+  return out;
+}
+function collide() {
+  const r = .32;
+  for (let it = 0; it < 3; it++) {
+    for (const b of boxes(P.x, P.z)) {
+      if (P.y + 1.75 < b[4] || P.y > b[5] - .05) continue;
+      const qx = clamp(P.x, b[0], b[2]), qz = clamp(P.z, b[1], b[3]);
+      let dx = P.x - qx, dz = P.z - qz; const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-9) { const d = Math.sqrt(d2), k = (r - d) / d; P.x += dx * k; P.z += dz * k; }
+      else {
+        const opts = [[P.x - b[0] + r, -1, 0], [b[2] - P.x + r, 1, 0], [P.z - b[1] + r, 0, -1], [b[3] - P.z + r, 0, 1]].sort((a, b) => a[0] - b[0]);
+        P.x += opts[0][1] * opts[0][0]; P.z += opts[0][2] * opts[0][0];
+      }
+    }
+    const circ = (x, z, rr) => { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d < rr + r && d > 1e-6) { P.x = x + dx / d * (rr + r); P.z = z + dz / d * (rr + r); } };
+    for (const p of pillars) if (Math.abs(p.x - P.x) < 3 && Math.abs(p.z - P.z) < 3) circ(p.x, p.z, p.r);
+    for (const b of braziers) if (Math.abs(b.x - P.x) < 3 && Math.abs(b.z - P.z) < 3 && Math.abs(b.y - P.y) < 1.5) circ(b.x, b.z, .5);
+    if (!cart.ride && Math.abs(cart.x - P.x) < 3 && Math.abs(cart.z - P.z) < 3) circ(cart.x, cart.z, .75);
+  }
+}
+
+// ================================================================
+//  更新
+// ================================================================
+function cellOf(x, z) { return [Math.floor(x / T), Math.floor(z / T)]; }
+function update(dt) {
+  st.t += dt;
+  if (!st.won) st.playT += dt;
+  if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; }
+  P.inv = Math.max(0, P.inv - dt);
+  st.shake = Math.max(0, st.shake - dt * 1.5);
+
+  // ---- やられた後 ----
+  if (st.dead) {
+    st.dead -= dt;
+    $('fade').style.opacity = clamp((2.2 - st.dead) / 0.9, 0, 1) * (st.dead < .4 ? st.dead / .4 : 1);
+    if (st.dead <= 0.6 && !st.respawned) { st.respawned = true; spawn(); }
+    if (st.dead <= 0) { st.dead = 0; st.respawned = false; $('fade').style.opacity = 0; $('fade').textContent = ''; }
+    if (st.dead > .6) return;
+  }
+
+  // ---- 見回す・動く ----
+  P.yaw += inp.look[0]; P.pitch = clamp(P.pitch - inp.look[1], -1.45, 1.45); inp.look[0] = inp.look[1] = 0;
+  const turn = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); P.yaw += turn * 2.2 * dt;
+  let mx = inp.mx, mz = inp.mz;
+  if (!isTouch || (mx === 0 && mz === 0)) {
+    mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  }
+  const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  const run = keys.ShiftLeft || keys.ShiftRight || inp.run;
+  const jumpP = (keys.Space || inp.jump) && !st.jumpHeld; st.jumpHeld = !!(keys.Space || inp.jump);
+  if (cart.ride) rideCart(dt, mx, jumpP);
+  else {
+    const spd = bal.held ? 2.7 * Math.min(1, Math.hypot(mx, mz)) : (run ? 6.8 : 3.6) * Math.min(1, Math.hypot(mx, mz) * (isTouch ? 1.15 : 1));
+    const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = Math.sin(P.yaw);
+    let wx = fx * mz + rx * mx, wz = fz * mz + rz * mx; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
+    const acc = bal.held ? 1.6 : P.ground ? 28 : 5;
+    P.vx += (wx * spd - P.vx) * Math.min(1, acc * dt); P.vz += (wz * spd - P.vz) * Math.min(1, acc * dt);
+    if (P.ground) P.air = 0; else P.air += dt;
+    if (bal.held) {   // 浮き袋につかまって昇る
+      let boost = 0; for (const v of vents) if (v.burst && Math.hypot(P.x - v.x, P.z - v.z) < 1.8) boost = 5.5;
+      P.vy += (1.15 + boost - P.vy) * Math.min(1, dt * 2.5);
+      if (jumpP) releaseBalloon();
+      else if (P.y + BAL_UP + .75 > 14.5) popBalloon();
+    } else {
+      if (jumpP && P.air < .2 && P.vy <= .01) { P.vy = 5.3; P.ground = false; P.air = 1; S.hit({ f: 400, d: .1, g: .2 }); }
+      P.vy -= 16 * dt;
+    }
+    P.x += P.vx * dt; P.z += P.vz * dt; P.y += P.vy * dt;
+    collide();
+    const fl = floorAt(P.x, P.z);
+    const wasAir = !P.ground;
+    if (P.y <= fl && P.y > fl - .6 && P.vy <= 0) {
+      if (wasAir && P.vy < -6) { S.thud(P.x, P.y, P.z, .5); st.shake = .15; }
+      P.y = fl; P.vy = 0; P.ground = true;
+    } else P.ground = false;
+    if (P.y < -4) die('奈落へ落ちた');
+    // 足音
+    const hs = Math.hypot(P.vx, P.vz);
+    if (P.ground && hs > .5) { P.bob += hs * dt * 1.9; P.stepD += hs * dt; if (P.stepD > (run ? 1.15 : .8)) { P.stepD = 0; S.step(run); } }
+  }
+
+  const [pcx, pcz] = cellOf(P.x, P.z), pc = at(pcx, pcz);
+
+  // ---- 崩れる床 ----
+  for (const k of cracks) {
+    if (k.st === 0 && P.ground && pcx === k.cx && pcz === k.cz) { k.st = 1; k.t = .55; S.hit({ f: 2500, type: 'highpass', d: .4, g: .25 }); S.hit({ f: 200, d: .5, g: .4, brown: true }); }
+    if (k.st === 1) { k.t -= dt; if (k.t <= 0) { k.st = 2; k.vy = 0; S.thud(k.x, 0, k.z, .8); dust(k.x, -.2, k.z, 14, 1.4); } }
+    if (k.st === 2) { k.vy -= 16 * dt; k.y += k.vy * dt; k.rot += dt * .7; if (k.y < PIT_Y + 1) { k.st = 3; S.thud(k.x, PIT_Y, k.z, .6); } }
+  }
+  // ---- 槍 ----
+  for (const s of spikes) {
+    const l = (st.t + s.phase) % 2.6; let h;
+    if (l < 1.3) h = -1; else if (l < 1.55) h = -.88 + Math.sin(st.t * 60) * .02; else if (l < 1.68) h = lerp(-.88, 0, (l - 1.55) / .13); else if (l < 2.4) h = 0; else h = lerp(0, -1, (l - 2.4) / .2);
+    if (l >= 1.3 && !s.warned) { s.warned = true; const q = S.spat(s.x, 0, s.z); S.hit({ f: 300, d: .25, g: .5 * q.g, brown: true, pan: q.pan }); }
+    if (l >= 1.55 && l < 1.6 && !s.shot) { s.shot = true; const q = S.spat(s.x, 0, s.z); S.hit({ f: 3200, type: 'bandpass', q: 3, d: .35, g: .5 * q.g, pan: q.pan, rev: .6 }); S.tone({ f: 1900, f2: 1700, d: .4, g: .05 * q.g, type: 'square', pan: q.pan }); }
+    if (l < 1.3) { s.warned = false; s.shot = false; }
+    s.h = h;
+    if (h > -.45 && pcx === s.cx && pcz === s.cz && P.y < .7) { const d = Math.sign(P.x - s.x) || -1; hurt(1, d * 7, 0); P.x = s.x + d * (T / 2 + .35); }
+  }
+  // ---- 踏み板と矢 ----
+  for (const p of plates) {
+    const on = P.ground && Math.abs(P.x - p.x) < .8 && Math.abs(P.z - p.z) < .8;
+    p.press = lerp(p.press, on ? 1 : 0, Math.min(1, dt * 12));
+    p.cool -= dt;
+    if (on && p.cool <= 0 && p.timer < 0) { p.timer = .28; p.cool = 1.6; S.hit({ f: 1800, type: 'bandpass', q: 4, d: .08, g: .5 }); S.hit({ f: 300, d: .1, g: .3, brown: true }); }
+    if (p.timer >= 0) {
+      p.timer -= dt;
+      if (p.timer < 0) {
+        p.side ^= 1;
+        const dir = p.side ? 1 : -1, sx = dir > 0 ? 14 * T + .1 : 17 * T - .1;
+        for (const y of [.75, 1.25, 1.65]) darts.push({ x: sx, y, z: p.z, dir, live: true, stuck: 0 });
+        const q = S.spat(sx, 1.2, p.z); S.hit({ f: 3000, f2: 700, type: 'bandpass', q: 1.5, d: .3, g: .6 * q.g, pan: q.pan, rev: .3 });
+      }
+    }
+  }
+  for (const d of darts) {
+    if (!d.live) { d.stuck += dt; continue; }
+    const ox = d.x; d.x += d.dir * 24 * dt;
+    if (Math.abs(P.z - d.z) < .38 && d.y > P.y && d.y < P.y + 1.85 && Math.min(ox, d.x) < P.x + .3 && Math.max(ox, d.x) > P.x - .3) { d.live = false; d.stuck = 99; hurt(1, d.dir * 2, 0); }
+    const end = d.dir > 0 ? 17 * T - .3 : 14 * T + .3;
+    if ((d.x - end) * d.dir > 0) { d.x = end; d.live = false; const q = S.spat(d.x, d.y, d.z); S.hit({ f: 1200, d: .07, g: .35 * q.g, pan: q.pan }); }
+  }
+  for (let i = darts.length - 1; i >= 0; i--) if (darts[i].stuck > 6) darts.splice(i, 1);
+
+  // ---- 拾う ----
+  for (const g of gems) if (!g.got && Math.hypot(P.x - g.x, P.z - g.z) < 1.1 && Math.abs(P.y + .9 - g.y) < 1.3) { g.got = true; st.gems++; gemsUI(); S.pickup(); say(`宝石を手に入れた（${st.gems} / ${gems.length}）`, 2.5); }
+  if (!keyItem.got && Math.hypot(P.x - keyItem.x, P.z - keyItem.z) < 1.3 && Math.abs(P.y - keyItem.y) < 1.5) { keyItem.got = true; st.key = true; $('keyic').hidden = false; S.bigPickup(); say('<b>石の鍵</b>を手に入れた。どこかの扉に合いそうだ。<br>北の低い岩棚へなら、飛び降りられそうだ。', 5); updGoal(); }
+
+  // ---- 調べる ----
+  let prompt = '';
+  const near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r;
+  const actP = (keys.KeyE || inp.act) && !st.actHeld; if (keys.KeyE || inp.act) st.actHeld = true; else st.actHeld = false;
+  if (bal.held) { prompt = '手を離す'; if (actP) releaseBalloon(); }
+  else if (cart.ride) { }
+  else if (bal.ready && P.ground && near(bal.sx, bal.sz, 1.9)) { prompt = '浮き袋につかまる'; if (actP) grabBalloon(); }
+  else if (!lever.pulled && near(lever.x, lever.z, 2.2)) {
+    prompt = 'レバーを引く';
+    if (actP) { lever.pulled = true; st.lever = true; gate.target = 4.3; S.grind(lever.x, 1, lever.z, .6); setTimeout(() => S.grind(gate.x, 2, gate.z, 3), 500); say('レバーを倒した。遠くで重い石が動く音がする……', 4); updGoal(); }
+  } else if (door.target === 0 && near(door.x, door.z + 1.5, 2.2)) {
+    if (st.key) { prompt = '鍵を差し込む'; if (actP) { door.target = -4.4; S.grind(door.x, 1, door.z, 3); say('鍵が回り、扉が床へ沈んでいく。', 3); st.key = false; $('keyic').hidden = true; updGoal(); } }
+    else { prompt = '扉を調べる'; if (actP) say('重い石の扉だ。中央に鍵穴がある。', 3); }
+  } else if (!st.idol && near(pedestal.x, pedestal.z, 2.1)) {
+    prompt = '黄金像を取る';
+    if (actP) takeIdol();
+  } else if (gate.y < .5 && gate.target === 0 && !st.idol && near(gate.x, gate.z + 1.5, 2.2)) {
+    prompt = '門を調べる'; if (actP) say('びくともしない。どこかに開ける仕掛けがあるはずだ。', 3);
+  } else if (!cart.fall && P.ground && Math.abs(P.y) < .5 && near(cart.x, cart.z, 2.2)) { prompt = 'トロッコに乗る'; if (actP) boardCart(); }
+  $('prompt').hidden = !prompt; if (prompt) $('prompt').innerHTML = `<kbd>${isTouch ? '調べる' : 'E'}</kbd>${prompt}`;
+
+  // ---- 浮き袋と蒸気 ----
+  if (!bal.held && !bal.ready) { bal.t -= dt; if (bal.t <= 0 && Math.hypot(P.x - bal.sx, P.z - bal.sz) > 1.6) { bal.ready = true; bal.grow = 0; } }
+  bal.grow = Math.min(1, bal.grow + dt * 1.2);
+  if (bal.away) { bal.away.y += 2.2 * dt; if (bal.away.y > 14) { const q = S.spat(bal.away.x, bal.away.y, bal.away.z); S.hit({ f: 1500, type: 'highpass', d: .12, g: .5 * q.g, pan: q.pan }); bal.away = null; } }
+  const nearChasm = inR(pcx, pcz, 0, 14, 10, 21);
+  for (const v of vents) {
+    const l = (st.t + v.ph) % 3.4, s2 = l < 1.9 ? 0 : l < 2.5 ? 1 : 2;
+    v.burst = s2 === 2;
+    if (s2 !== v.s && nearChasm) { const q = S.spat(v.x, 0, v.z); if (s2 === 1) S.hit({ f: 4000, type: 'highpass', d: .6, g: .25 * q.g, pan: q.pan }); if (s2 === 2) S.hit({ f: 900, f2: 2500, type: 'bandpass', q: .6, d: 1.1, g: .9 * q.g, pan: q.pan, rev: .6 }); }
+    v.s = s2;
+    if (nearChasm && s2 && Math.random() < dt * (s2 === 2 ? 45 : 8)) {
+      if (parts.length > 500) parts.shift();
+      parts.push({ x: v.x + (Math.random() - .5) * .8, y: s2 === 2 ? -6 + Math.random() * 4 : -8, z: v.z + (Math.random() - .5) * .8, vx: (Math.random() - .5) * .8, vy: s2 === 2 ? 7 + Math.random() * 4 : 2, vz: (Math.random() - .5) * .8, g: 1.2, t: 0, life: s2 === 2 ? 2.4 : 1.5, s: s2 === 2 ? 1.4 + Math.random() * 1.4 : .8, steam: true });
+    }
+  }
+  if (!st.seenChasm && inR(pcx, pcz, 1, 16, 2, 17)) { st.seenChasm = true; setCheckpoint(cc(1) + .3, cc(16) + .3, Math.PI / 2); say('巨大な縦穴だ。向こうの高い岩棚で、火が燃えている。<br>杭に結ばれた浮き袋がある……つかまれば浮かべそうだ。', 6); }
+  if (!st.seenLow && inR(pcx, pcz, 9, 16, 9, 18) && P.y < 1) { st.seenLow = true; say('縦穴の底は見えない。すぐ上の高い岩棚に何かある……ここからは登れない。', 4.5); }
+  if (!st.seenCart && pcx === 28 && pcz === 11) { st.seenCart = true; say('古いトロッコと線路だ。乗ってみよう。', 3.5); }
+  const fk = $('fork'); let ft = '', fc = '';
+  const jk = isTouch ? '跳ぶ' : 'スペース';
+  if (cart.ride && !cart.fall && cart.h <= 0) {
+    // 前にある線路の切れ目を探し、「今跳べば向こうへ届くか」を出す
+    let d0 = -1, d1 = -1;
+    for (let d = -.5; d < 12; d += .25) { const q = pathAt(cart.path, cart.s + cart.dir * d); const pit = floorAt(q.x, q.z) < -50; if (pit && d0 < 0) d0 = d; if (!pit && d0 >= 0) { d1 = d; break; } }
+    if (d0 > -1 && d1 > 0) {
+      const reach = Math.max(cart.v, 1) * 2 * 5.6 / 12;   // 今跳んだら進める距離
+      if (reach >= d1 + .3) { ft = `今だ！ <em>${jk}で跳べ！</em>`; fc = 'go'; if (!st.goBeep) { st.goBeep = true; S.tone({ f: 1320, d: .15, g: .2, rev: .1 }); } }
+      else { const k = clamp(1 - (d1 + .3 - reach) / 6, 0, 1); ft = `線路が切れている…… 合図で跳べ<i><b style="width:${Math.round(k * 100)}%"></b></i>`; fc = 'wait'; st.goBeep = false; }
+    } else st.goBeep = false;
+    if (!ft && cart.dir > 0 && cart.s < J_LOCK) ft = `分かれ道：${cart.left ? '<em>← 左へ曲がる</em>' : '<em>まっすぐ進む</em>'}（${isTouch ? '左右になぞって選ぶ' : 'A で左 ／ D でまっすぐ'}）`;
+  } else if (!cart.ride && !bal.held && P.ground && !st.dead) {
+    // 歩いている時：進む先が穴なら知らせる
+    const hs2 = Math.hypot(P.vx, P.vz);
+    if (hs2 > 1) {
+      const ux = P.vx / hs2, uz = P.vz / hs2, here = floorAt(P.x, P.z);
+      const pitAt = d => floorAt(P.x + ux * d, P.z + uz * d) < -50;
+      if (hs2 > 5.5) {
+        if (pitAt(.4) || pitAt(.9)) { ft = `今だ！ <em>${jk}で跳べ！</em>`; fc = 'go'; }
+        else if (pitAt(2.5)) { ft = 'もうすぐ穴……'; fc = 'wait'; }
+      } else if (pitAt(.9) || pitAt(1.6)) { ft = `この先は穴。<em>${isTouch ? '大きく倒して' : 'Shift で'}走って跳ぶ</em>`; fc = 'wait'; }
+    }
+  }
+  fk.hidden = !ft; if (ft && fk.innerHTML !== ft) fk.innerHTML = ft; fk.className = fc;
+
+  // ---- 門・扉・隠し壁 ----
+  const mv = (o, sp) => { if (o.y !== o.target) { const d = o.target - o.y; o.y += Math.sign(d) * Math.min(Math.abs(d), sp * dt); return true; } return false; };
+  mv(gate, st.idol ? 9 : 1.4); mv(door, 1.6);
+  if (lever.pulled) lever.a = Math.max(-.75, lever.a - dt * 4);
+  let mapDirty = false; for (const s of secrets) if (mv(s, 1.8)) mapDirty = true;
+  if (mapDirty) updMap();
+
+  // ---- 中継点と目的 ----
+  if (!st.hallSeen && inR(pcx, pcz, 9, 9, 21, 14)) { st.hallSeen = true; setCheckpoint(cc(15), cc(13), 0); say('大広間だ。かがり火が今も燃えている……誰が灯したのだろう。', 4); updGoal(); }
+  if (pc === 'X') {
+    if (st.idol) win();
+    else if (st.t - st.xMsg > 4) { st.xMsg = st.t; say('まだ帰れない。黄金像は神殿の奥だ。', 3); }
+  }
+  // ---- 脱出 ----
+  if (st.idol) {
+    st.quake = Math.min(1, st.quake + dt * .3);
+    st.shake = Math.max(st.shake, .05 * st.quake);
+    if (Math.random() < dt * 1.4) dropRock();
+    if (Math.random() < dt * 5) dust(P.x + (Math.random() - .5) * 12, ceilOf(pcx, pcz) - .2, P.z + (Math.random() - .5) * 12, 2, .4, true);
+    if (!boulder.on && !boulder.done && pcz === 3 && pcx >= 23) startBoulder();
+  }
+  updBoulder(dt);
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const r = debris[i]; r.t += dt;
+    if (!r.rest) { r.vy -= 16 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.R = mul3(rotAxis(r.ax, r.w * dt), r.R);
+      const f = floorAt(r.x, r.z); if (r.y < f + .11 && f > -50) { r.y = f + .11; if (Math.abs(r.vy) > 3) { r.vy *= -.3; r.vx *= .5; r.vz *= .5; S.thud(r.x, 0, r.z, .3); dust(r.x, 0, r.z, 4, .5); } else { r.rest = true; } }
+      if (Math.hypot(r.x - P.x, r.z - P.z) < .5 && r.y > P.y + 1 && r.y < P.y + 2 && r.vy < -3) hurt(1); }
+    if (r.t > 12 || r.y < PIT_Y) debris.splice(i, 1);
+  }
+  // ---- 粒 ----
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= p.g * dt; p.vx *= .97; p.vz *= .97; if (p.t > p.life) parts.splice(i, 1); }
+  // ---- 環境音 ----
+  if (S.ctx) {
+    if (Math.random() < dt * .25) S.drip();
+    S.set(S.fireBr, .02 + Math.random() * .03);
+    S.set(S.rum, st.idol ? .35 * st.quake + st.shake * 2 : st.shake * 2);
+    if (boulder.on) { const q = S.spat(boulder.x, 1.3, boulder.z); S.set(S.roll, 2.2 * q.g * Math.min(1, boulder.v / 3)); if (S.roll.g.p) S.roll.g.p.pan.setTargetAtTime(q.pan, S.ctx.currentTime, .05); }
+    else S.set(S.roll, 0);
+    S.set(S.cartB, cart.ride && !cart.fall ? 1.1 * Math.min(1, cart.v / 8) * (cart.h > 0 ? .25 : 1) : 0);
+  }
+  // 速さで変える松明の音
+  const tl = $('timer');
+  if (st.idol && !st.won) { tl.hidden = false; tl.textContent = '急げ'; }
+}
+
+function updGoal() {
+  if (st.idol) return goal('崩れる前に、神殿の外へ逃げろ！');
+  if (door.target !== 0) return goal('奥の部屋で黄金像を手に入れる');
+  if (st.key && st.lever) return goal('門の奥の扉を、鍵で開ける');
+  if (st.lever) return goal(st.hallSeen ? '扉の鍵を探す（西の奈落の先）' : '神殿の奥へ進む');
+  if (st.key) return goal('門を開ける仕掛けを探す（東の通路）');
+  if (st.hallSeen) return goal('閉じた門を開ける方法を探す');
+  return goal('神殿の奥へ進み、黄金像を探す');
+}
+function takeIdol() {
+  st.idol = true; S.bigPickup(); st.shake = .6;
+  setTimeout(() => { S.thud(P.x, 6, P.z, 2); st.shake = 1; }, 600);
+  gate.target = 0; for (const s of secrets) s.target = -4.6;
+  setTimeout(() => { for (const s of secrets) S.grind(s.x, 2, s.z, 2.5); }, 700);
+  say('黄金像を手に入れた！ ……床が揺れている。<br>門が閉ざされた。東の壁が開いていく！', 5);
+  setCheckpoint(cc(17), cc(3), Math.PI / 2);
+  updGoal();
+}
+function grabBalloon() {
+  bal.held = true; bal.ready = false; P.ground = false; P.vy = .6; P.air = 1; P.vx = P.vz = 0;
+  S.tone({ f: 300, f2: 520, d: .3, g: .1 });
+  if (!st.balTip) { st.balTip = true; say('浮き袋につかまった。' + (isTouch ? '左をなぞって進む向きを変え、「跳ぶ」で手を離す。' : 'W A S D で進む向きを変え、スペースで手を離す。') + '<br>天井のとがった岩と、下から吹き上がる蒸気に気をつけて。', 7); }
+}
+function releaseBalloon() { bal.held = false; bal.away = { x: P.x, y: P.y + BAL_UP, z: P.z }; bal.t = 3; P.vy = Math.min(P.vy, .5); }
+function popBalloon() {
+  bal.held = false; bal.away = null; bal.t = 3;
+  S.hit({ f: 1200, type: 'highpass', d: .2, g: 1 }); S.hit({ f: 300, d: .3, g: .6, brown: true });
+  dust(P.x, P.y + BAL_UP, P.z, 10, 1.2); say('浮き袋が、とがった岩に当たって破れた！', 3);
+}
+function boardCart() {
+  const c = cart;
+  c.ride = true; c.dir = c.at === 'start' ? 1 : -1; c.v = 0; c.h = 0; c.vh = 0; c.fall = 0; c.left = false; c.path = c.dir > 0 ? PS : PL; c.s = c.dir > 0 ? 0 : PL.total;
+  placeCart(); c.hd = Math.atan2(c.dx * c.dir, -c.dz * c.dir); P.yaw = c.hd; P.pitch = -.1;
+  if (c.dir > 0) setCheckpoint(cc(28) - .8, cc(11) - .8, Math.PI);
+  S.thud(c.x, 0, c.z, .4);
+  if (!st.cartTip) { st.cartTip = true; say('トロッコが動き出した！', 2.5); }
+}
+function rideCart(dt, mx, jumpP) {
+  const c = cart;
+  if (c.fall) {
+    c.fall += dt; c.vh -= 16 * dt; c.h += c.vh * dt; c.s += c.dir * c.v * dt * .7; placeCart();
+    P.x = c.x; P.z = c.z; P.y = c.h + .45;
+    if (c.fall > .8) die('トロッコごと奈落へ落ちた');
+    return;
+  }
+  if (c.dir > 0 && c.s < J_LOCK) {
+    if (keys.KeyA || keys.ArrowLeft || mx < -.4) c.left = true;
+    if (keys.KeyD || keys.ArrowRight || mx > .4) c.left = false;
+    c.path = c.left ? PL : PS;
+  }
+  const rem = c.dir > 0 ? c.path.total - c.s : c.s;
+  c.v = Math.min(c.v + dt * 4.5, 8.5, c.path === PL ? Math.max(1.2, rem * 1.7) : 99);
+  c.s += c.dir * c.v * dt;
+  if (c.path === PL && ((c.dir > 0 && c.s >= PL.total) || (c.dir < 0 && c.s <= 0))) {   // 車止めに着いた
+    c.s = clamp(c.s, 0, PL.total); c.at = c.dir > 0 ? 'end' : 'start'; c.ride = false; c.v = 0; placeCart();
+    P.y = 0; P.vx = P.vz = P.vy = 0; P.ground = true;
+    if (c.dir > 0) { P.x = c.x + 1.1; P.z = c.z; } else { P.x = c.x - .9; P.z = c.z - 1; }
+    S.thud(c.x, 0, c.z, .7); st.shake = .2;
+    say(c.dir > 0 ? '線路の終わりだ。壁にレバーがある。' : '元の場所に戻ってきた。', 3);
+    return;
+  }
+  if (jumpP && c.h <= 0) { c.vh = 5.6; S.hit({ f: 300, d: .15, g: .4, brown: true }); }
+  c.vh -= 12 * dt; c.h += c.vh * dt;
+  placeCart();
+  const over = floorAt(c.x, c.z) < -50;
+  if (c.h <= 0) {
+    if (over) { c.overT = (c.overT || 0) + dt; c.h = 0; c.vh = 0; if (c.overT > .15) { c.fall = .001; S.hit({ f: 2500, type: 'bandpass', q: 3, d: .5, g: .4 }); } }   // 少しだけ遅れても跳べる
+    else { if (c.vh < -4) { S.thud(c.x, 0, c.z, .6); st.shake = .3; } c.h = 0; c.vh = 0; c.overT = 0; }
+  }
+  const hd = Math.atan2(c.dx * c.dir, -c.dz * c.dir); let d = hd - c.hd; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d; c.hd = hd;
+  P.x = c.x; P.z = c.z; P.y = Math.max(0, c.h) + .45; P.vx = P.vz = P.vy = 0;
+  c.clack += c.v * dt; if (c.clack > 1.6 && c.h <= 0) { c.clack = 0; S.hit({ f: 2600, type: 'bandpass', q: 4, d: .05, g: .18 }); }
+  st.shake = Math.max(st.shake, c.h <= 0 ? .04 * c.v / 8.5 : 0);
+}
+function startBoulder() {
+  boulder.on = true; boulder.s = 0; boulder.v = 0; boulder.R = I3.slice();
+  S.thud(cc(20), 4, cc(3), 2.5); st.shake = 1.2; dust(cc(20), 3, cc(3), 30, 2.5);
+  say('背後で轟音！ 大岩が転がってくる — 走れ！（Shift）', 4);
+}
+function updBoulder(dt) {
+  if (!boulder.on) return;
+  const total = boulder.len[boulder.len.length - 1];
+  boulder.v = Math.min(5.7, boulder.v + dt * 3.2);
+  const ds = boulder.v * dt; boulder.s += ds;
+  if (boulder.s >= total) { boulder.s = total; boulder.on = false; boulder.done = true; S.thud(boulder.x, 1, boulder.z, 2); st.shake = .8; dust(boulder.x, 1, boulder.z, 30, 2.5); }
+  let i = 1; while (i < boulder.len.length - 1 && boulder.len[i] < boulder.s) i++;
+  const a = boulder.path[i - 1], b = boulder.path[i], t = (boulder.s - boulder.len[i - 1]) / (boulder.len[i] - boulder.len[i - 1]);
+  boulder.x = lerp(a[0], b[0], t); boulder.z = lerp(a[1], b[1], t);
+  const dl = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / dl, dz = (b[1] - a[1]) / dl;
+  boulder.R = mul3(rotAxis([dz, 0, -dx], ds / 1.35), boulder.R);
+  if (Math.random() < .02) boulder.R = ortho3(boulder.R);
+  if (Math.random() < dt * 20) dust(boulder.x - dx * 1.2, .1, boulder.z - dz * 1.2, 1, .6);
+  st.shake = Math.max(st.shake, .5 / (1 + Math.hypot(P.x - boulder.x, P.z - boulder.z) * .2));
+  if (Math.hypot(P.x - boulder.x, P.z - boulder.z) < 1.35 + .35 && P.y < 2.6 && !st.dead) die('大岩に押しつぶされた');
+}
+function dropRock() {
+  const [cx, cz] = cellOf(P.x, P.z);
+  const x = P.x + (Math.random() - .5) * 8 + Math.sin(P.yaw) * 3, z = P.z + (Math.random() - .5) * 8 - Math.cos(P.yaw) * 3;
+  const [rx, rz] = cellOf(x, z); if (solidCh(at(rx, rz)) || isSky(rx, rz)) return;
+  if (debris.length > 30) debris.shift();
+  debris.push({ x, y: ceilOf(rx, rz) - .3, z, vx: 0, vy: 0, vz: 0, R: rotY(Math.random() * 6), ax: [Math.random(), Math.random(), Math.random()].map((v, i, a) => v / Math.hypot(...a)), w: 3, t: 0, rest: false, s: .6 + Math.random() * 1.2 });
+  dust(x, ceilOf(rx, rz) - .3, z, 6, .6, true);
+}
+function dust(x, y, z, n, spread, fall) {
+  for (let i = 0; i < n; i++) {
+    if (parts.length > 500) parts.shift();
+    parts.push({ x: x + (Math.random() - .5) * spread, y: y + Math.random() * .3, z: z + (Math.random() - .5) * spread, vx: (Math.random() - .5) * 1.5, vy: fall ? -1 - Math.random() * 2 : Math.random() * 1.2, vz: (Math.random() - .5) * 1.5, g: fall ? 1 : -.3, t: 0, life: 1.5 + Math.random() * 2.5, s: fall ? .08 + Math.random() * .1 : .6 + Math.random() * 1.2, fall });
+  }
+}
+function win() {
+  if (st.won) return; st.won = true; S.bigPickup();
+  const t = Math.floor(st.playT), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
+  $('endText').innerHTML = `黄金像を抱えて、崩れゆく神殿から抜け出した。<br>かかった時間 <b>${mm}分${ss}秒</b> ／ 宝石 <b>${st.gems} / ${gems.length}</b>`;
+  setTimeout(() => { $('end').hidden = false; document.exitPointerLock?.(); }, 1200);
+}
+
+// ================================================================
+//  地図の絵（壁・柱・空の明るさ）
+// ================================================================
+const mapPx = new Uint8Array(MW * MH * 4);
+let mapTex;
+function bakeSky() {
+  const sky = new Float32Array(MW * MH), q = [];
+  for (let z = 0; z < MH; z++) for (let x = 0; x < MW; x++) if (isSky(x, z)) { sky[z * MW + x] = 1; q.push([x, z]); }
+  while (q.length) {
+    const [x, z] = q.shift(), v = sky[z * MW + x] * .45;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz; const c = at(nx, nz); if (c === '#' || c === 'W') continue;
+      if (sky[nz * MW + nx] < v) { sky[nz * MW + nx] = v; q.push([nx, nz]); }
+    }
+  }
+  for (let i = 0; i < MW * MH; i++) mapPx[i * 4 + 1] = Math.round(sky[i] * 255);
+}
+function updMap() {
+  for (let z = 0; z < MH; z++) for (let x = 0; x < MW; x++) {
+    const c = at(x, z), i = (z * MW + x) * 4;
+    let r = 0;
+    if (c === '#') r = 255; else if (c === 'o') r = 128;
+    else if (c === 'W') { const s = secrets.find(s => s.cx === x && s.cz === z); r = s.y > -3.5 ? 255 : 0; }
+    mapPx[i] = r;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, mapTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MW, MH, 0, gl.RGBA, gl.UNSIGNED_BYTE, mapPx);
+}
+
+// ================================================================
+//  描画
+// ================================================================
+let pMain, pFx, pPt, stat, M, quadVao, ptVao, ptBuf;
+const ptData = new Float32Array(1200 * 8);
+const motes = [];
+let scale = 1, W_ = 0, H_ = 0;
+function initGL() {
+  pMain = prog(VS_MAIN, FS_MAIN); pFx = prog(VS_FX, FS_FX); pPt = prog(VS_PT, FS_PT);
+  stat = buildStatic(); M = meshes();
+  mapTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, mapTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  bakeSky(); updMap();
+  quadVao = gl.createVertexArray(); gl.bindVertexArray(quadVao);
+  const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  ptVao = gl.createVertexArray(); gl.bindVertexArray(ptVao);
+  ptBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf); gl.bufferData(gl.ARRAY_BUFFER, ptData.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 32, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+  gl.bindVertexArray(null);
+  for (let i = 0; i < 260; i++) motes.push({ x: Math.random() * 12 - 6, y: Math.random() * 5, z: Math.random() * 12 - 6, ph: Math.random() * 6 });
+}
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (w !== W_ || h !== H_) { W_ = cv.width = w; H_ = cv.height = h; }
+}
+
+let eye = [0, 0, 0], VP, camR, camU, camF;
+function render() {
+  resize();
+  gl.viewport(0, 0, W_, H_);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+
+  // カメラ
+  const sh = st.shake * .12, t = st.t;
+  const bobY = Math.sin(P.bob * 2) * .045 * Math.min(1, Math.hypot(P.vx, P.vz) / 4) * (P.ground ? 1 : 0);
+  eye = [P.x + Math.sin(t * 37) * sh, P.y + 1.62 + bobY + Math.sin(t * 41) * sh, P.z + Math.cos(t * 31) * sh];
+  const yaw = P.yaw + Math.sin(t * 23) * sh * .2, pit = P.pitch + Math.sin(t * 29) * sh * .2;
+  camF = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)];
+  camR = [Math.cos(yaw), 0, Math.sin(yaw)];
+  camU = [camR[1] * camF[2] - camR[2] * camF[1], camR[2] * camF[0] - camR[0] * camF[2], camR[0] * camF[1] - camR[1] * camF[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const view = new Float32Array([camR[0], camU[0], -camF[0], 0, camR[1], camU[1], -camF[1], 0, camR[2], camU[2], -camF[2], 0, -dot(camR, eye), -dot(camU, eye), dot(camF, eye), 1]);
+  VP = mul4(persp(72 * Math.PI / 180, W_ / H_, .05, 200), view);
+
+  // 松明の位置
+  const sway = Math.sin(P.bob) * .03;
+  const tp = [eye[0] + camR[0] * (.36 + sway) + camF[0] * .62 - camU[0] * .3, eye[1] + camF[1] * .62 - camU[1] * .3, eye[2] + camR[2] * (.36 + sway) + camF[2] * .62 - camU[2] * .3];
+  const torchTip = [tp[0], tp[1] + .1, tp[2]];
+
+  // 明かり
+  const flick = 1 + .09 * Math.sin(t * 13.1) + .06 * Math.sin(t * 27.3 + 1) + .05 * Math.sin(t * 7.7);
+  const LP = new Float32Array(24), LC = new Float32Array(24), LR = new Float32Array(8);
+  LP.set([torchTip[0] + camF[0] * .1, torchTip[1] + .15, torchTip[2] + camF[2] * .1], 0); LC.set([3.3 * flick, 1.75 * flick, .78 * flick], 0); LR[0] = 20;
+  const bl = braziers.map(b => ({ b, d: Math.hypot(b.x - P.x, b.z - P.z) })).sort((a, b) => a.d - b.d).slice(0, 6);
+  bl.forEach(({ b }, i) => { const f = 1 + .12 * Math.sin(t * 11 + b.seed) + .08 * Math.sin(t * 23 + b.seed * 3); LP.set([b.x, b.y + 1.75, b.z], (i + 1) * 3); LC.set([7 * f, 3.3 * f, 1.1 * f], (i + 1) * 3); LR[i + 1] = 16; });
+  let nL = 1 + bl.length;
+  if (!st.idol && Math.hypot(pedestal.x - P.x, pedestal.z - P.z) < 20) { LP.set([pedestal.x, 6.5, pedestal.z + .6], nL * 3); LC.set([2.6, 2.3, 1.7], nL * 3); LR[nL] = 10; nL++; }
+  const [ecx, ecz] = cellOf(P.x, P.z);
+  const skyHere = mapPx[(clamp(ecz, 0, MH - 1) * MW + clamp(ecx, 0, MW - 1)) * 4 + 1] / 255;
+
+  gl.useProgram(pMain);
+  gl.uniformMatrix4fv(pMain.u('uVP'), false, VP);
+  gl.uniform3fv(pMain.u('uEye'), eye); gl.uniform1f(pMain.u('uTime'), t);
+  gl.uniform3fv(pMain.u('uLP'), LP); gl.uniform3fv(pMain.u('uLC'), LC); gl.uniform1fv(pMain.u('uLR'), LR); gl.uniform1i(pMain.u('uLN'), nL);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mapTex); gl.uniform1i(pMain.u('uMap'), 0); gl.uniform1f(pMain.u('uCell'), T);
+  gl.uniform3fv(pMain.u('uSunC'), [2.2, 1.95, 1.6]); gl.uniform3fv(pMain.u('uSunD'), [.35 / 1.0, .85, .4].map(v => v / Math.hypot(.35, .85, .4)));
+  gl.uniform3fv(pMain.u('uSkyC'), [.55, .65, .7]);
+  gl.uniform3fv(pMain.u('uFogC'), [.004, .003, .002]);
+  gl.uniform1f(pMain.u('uFog'), .045); gl.uniform1f(pMain.u('uExpo'), 1.35);
+  const draw = (mesh, R, pos, opt = {}) => {
+    gl.uniformMatrix4fv(pMain.u('uModel'), false, modelM(R, pos));
+    gl.uniform3fv(pMain.u('uTint'), opt.tint || [1, 1, 1]); gl.uniform1f(pMain.u('uEmis'), opt.emis || 0); gl.uniform1f(pMain.u('uDyn'), opt.stat ? 0 : 1);
+    gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+  };
+  draw(stat, I3, [0, 0, 0], { stat: true });
+  // 動く物
+  for (const g of gems) if (!g.got) draw(M.gem, rotY(t * 1.3 + g.x), [g.x, g.y + Math.sin(t * 2 + g.z) * .06, g.z], { tint: g.col, emis: .35 });
+  if (!st.idol) draw(M.idol, rotY(Math.PI), [pedestal.x, 1.2, pedestal.z]);
+  if (!keyItem.got) draw(M.key, mul3(rotY(t * .6), rotX(0)), [keyItem.x, keyItem.y + .93, keyItem.z]);
+  draw(M.lever, rotZ(lever.a), [lever.x + T / 2 - .15, 1.3, lever.z]);
+  draw(M.slab, I3, [gate.x, gate.y, gate.z]);
+  draw(M.slab, I3, [door.x, door.y, door.z]);
+  for (const s of secrets) if (s.y > -4.55) draw(M.block, I3, [s.x, s.y, s.z]);
+  for (const p of plates) draw(M.plate, I3, [p.x, .03 - p.press * .045, p.z]);
+  for (const s of spikes) draw(M.spikes, I3, [s.x, s.h - .02, s.z]);
+  for (const k of cracks) if (k.st < 3) { const j = k.st === 1 ? (Math.random() - .5) * .03 : 0; draw(M.crack, mul3(rotX(k.rot * .6), rotZ(k.rot * .3)), [k.x + j, k.y + j, k.z]); }
+  for (const d of darts) draw(M.dart, d.dir > 0 ? I3 : rotY(Math.PI), [d.x, d.y, d.z]);
+  if (boulder.on || boulder.done) draw(M.boulder, boulder.R, [boulder.x, 1.35, boulder.z]);
+  // トロッコ
+  const cy = cart.fall ? cart.h : Math.max(0, cart.h);
+  draw(M.cart, mul3(rotY(Math.atan2(cart.dx, cart.dz)), rotX(cart.h > 0 && !cart.fall ? -cart.vh * .03 : 0)), [cart.x, cy, cart.z]);
+  // 浮き袋とひも
+  const rope = (a, b) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); if (L < .01) return;
+    const y = d.map(v => v / L); let x = [y[1], -y[0], 0]; if (Math.hypot(...x) < .1) x = [0, y[2], -y[1]];
+    const xl = Math.hypot(...x); x = x.map(v => v / xl);
+    const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    draw(M.rope, [x[0], y[0] * L, z[0], x[1], y[1] * L, z[1], x[2], y[2] * L, z[2]], a);
+  };
+  const bscale = s => [s, 0, 0, 0, s * 1.08, 0, 0, 0, s];
+  if (bal.held) {
+    const bp = [P.x + camF[0] * .15, P.y + BAL_UP, P.z + camF[2] * .15];
+    draw(M.balloon, mul3(rotY(t * .3), bscale(1)), bp);
+    rope([eye[0] - camU[0] * .3 - camR[0] * .25 + camF[0] * .35, eye[1] - camU[1] * .3 + camF[1] * .35, eye[2] - camU[2] * .3 - camR[2] * .25 + camF[2] * .35], [bp[0], bp[1] - .95, bp[2]]);
+  } else if (bal.ready) {
+    const bp = [bal.sx + Math.sin(t * .7) * .08, .75 + 1.6 * bal.grow + Math.sin(t * 1.3) * .08, bal.sz + Math.cos(t * .6) * .08];
+    draw(M.balloon, mul3(rotY(t * .2), bscale(.3 + .7 * bal.grow)), bp);
+    rope([bal.sx, .5, bal.sz], [bp[0], bp[1] - .95 * (.3 + .7 * bal.grow), bp[2]]);
+  }
+  if (bal.away) draw(M.balloon, rotY(t), [bal.away.x, bal.away.y, bal.away.z]);
+  for (const r of debris) draw(M.rock, mul3(r.R, [r.s, 0, 0, 0, r.s, 0, 0, 0, r.s]), [r.x, r.y, r.z]);
+
+  // 炎・光の筋・粒（足し算で重ねる）
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.useProgram(pFx); gl.uniformMatrix4fv(pFx.u('uVP'), false, VP); gl.uniform1f(pFx.u('uTime'), t); gl.bindVertexArray(quadVao);
+  const hr = [camR[0], 0, camR[2]];
+  const flame = (pos, w, h, seed, a = 1) => { gl.uniform3fv(pFx.u('uPos'), pos); gl.uniform3fv(pFx.u('uR'), hr); gl.uniform3fv(pFx.u('uU'), [0, 1, 0]); gl.uniform2f(pFx.u('uSz'), w, h); gl.uniform1f(pFx.u('uSeed'), seed); gl.uniform1f(pFx.u('uAlpha'), a); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+  gl.uniform1i(pFx.u('uMode'), 0);
+  for (const b of braziers) { flame([b.x, b.y + 1.1, b.z], .55, 1.2, b.seed); flame([b.x + .1, b.y + 1.1, b.z - .05], .4, .9, b.seed + 3, .7); }
+  // 光の筋（入口）
+  gl.uniform1i(pFx.u('uMode'), 1); gl.uniform3fv(pFx.u('uCol'), [1, .9, .7]);
+  const sd = [.35, .85, .4].map(v => -v / Math.hypot(.35, .85, .4));
+  const rr = [sd[1] * camF[2] - sd[2] * camF[1], sd[2] * camF[0] - sd[0] * camF[2], sd[0] * camF[1] - sd[1] * camF[0]]; const rl = Math.hypot(...rr) || 1;
+  for (let i = 0; i < 5; i++) {
+    const x = cc(12.6 + i * 1.6), z = cc(21.4 + (i % 2) * 1.4);
+    gl.uniform3fv(pFx.u('uPos'), [x - sd[0] * 8, SKY_H - 1 - sd[1] * 0, z - sd[2] * 8].map((v, k) => v + sd[k] * 0));
+    gl.uniform3fv(pFx.u('uR'), rr.map(v => v / rl)); gl.uniform3fv(pFx.u('uU'), sd); gl.uniform2f(pFx.u('uSz'), 1.1 + (i % 3) * .4, 16);
+    gl.uniform1f(pFx.u('uSeed'), i * 7.1); gl.uniform1f(pFx.u('uAlpha'), .07); gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+  if (!st.idol) {   // 黄金像に落ちる光
+    gl.uniform3fv(pFx.u('uPos'), [pedestal.x, 8, pedestal.z]); gl.uniform3fv(pFx.u('uR'), hr); gl.uniform3fv(pFx.u('uU'), [0, -1, 0]);
+    gl.uniform2f(pFx.u('uSz'), .9, 8.6); gl.uniform1f(pFx.u('uSeed'), 3); gl.uniform3fv(pFx.u('uCol'), [1, .85, .55]); gl.uniform1f(pFx.u('uAlpha'), .16); gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+  // 粒
+  let n = 0;
+  const put8 = (x, y, z, s, r, g, b, a) => { if (n >= 1200) return; ptData.set([x, y, z, s, r, g, b, a], n * 8); n++; };
+  for (const m of motes) {
+    m.ph += .016; m.x += Math.sin(m.ph * .7) * .004; m.y += Math.sin(m.ph * .5) * .003 - .001; m.z += Math.cos(m.ph * .6) * .004;
+    let x = P.x + ((m.x - P.x) % 6 + 6 + 6) % 12 - 6; let z = P.z + ((m.z - P.z) % 6 + 6 + 6) % 12 - 6; m.x = x; m.z = z;
+    if (m.y < 0) m.y += 5; if (m.y > 5) m.y -= 5;
+    const d2 = (x - LP[0]) ** 2 + (m.y - LP[1]) ** 2 + (z - LP[2]) ** 2;
+    const [mx_, mz_] = cellOf(x, z); const sk = mapPx[(clamp(mz_, 0, MH - 1) * MW + clamp(mx_, 0, MW - 1)) * 4 + 1] / 255;
+    const L = 1.2 / (1 + d2 * .6) + sk * sk * .5;
+    put8(x, m.y, z, .025, 1 * L, .75 * L, .5 * L, 0);
+  }
+  for (const p of parts) {
+    const a = Math.min(1, p.t * 4) * (1 - p.t / p.life);
+    if (p.steam) { const L = .35 + .8 / (1 + ((p.x - LP[0]) ** 2 + (p.y - LP[1]) ** 2 + (p.z - LP[2]) ** 2) * .05); put8(p.x, p.y, p.z, p.s * (1 + p.t), .3 * L * a, .3 * L * a, .28 * L * a, a * .3); }
+    else if (p.fall) put8(p.x, p.y, p.z, p.s, .25 * a, .2 * a, .16 * a, a * .9);
+    else { const d2 = (p.x - LP[0]) ** 2 + (p.y - LP[1]) ** 2 + (p.z - LP[2]) ** 2; const L = .25 + 1 / (1 + d2 * .3); put8(p.x, p.y, p.z, p.s * (1 + p.t * .5), .16 * L * a * .5, .13 * L * a * .5, .1 * L * a * .5, a * .35); }
+  }
+  for (const b of braziers) for (let i = 0; i < 3; i++) { const ph = (t * .8 + i / 3 + b.seed) % 1; put8(b.x + Math.sin(ph * 9 + b.seed) * .2, b.y + 1.3 + ph * 2.2, b.z + Math.cos(ph * 7) * .2, .035, 1.4 * (1 - ph), .5 * (1 - ph), .1, 0); }
+  gl.useProgram(pPt); gl.uniformMatrix4fv(pPt.u('uVP'), false, VP); gl.uniform1f(pPt.u('uPx'), H_ * .9);
+  gl.bindVertexArray(ptVao); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ptData, 0, n * 8);
+  gl.drawArrays(gl.POINTS, 0, n);
+  // 手に持った松明（壁にめり込まないよう、奥行きを消してから描く）
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(pMain);
+  const tR = [camR[0], camU[0], -camF[0], camR[1], camU[1], -camF[1], camR[2], camU[2], -camF[2]];
+  const tilt = mul3(tR, mul3(rotX(-.45), rotZ(-.25)));
+  draw(M.torch, tilt, [tp[0], tp[1] + .07, tp[2]]);
+
+  gl.enable(gl.BLEND);
+  // 松明の炎はいちばん手前に
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(pFx); gl.bindVertexArray(quadVao); gl.uniform1i(pFx.u('uMode'), 0);
+  flame([torchTip[0], torchTip[1] - .02, torchTip[2]], .13, .36, 1.7); flame([torchTip[0] + .01, torchTip[1] - .02, torchTip[2]], .09, .26, 4.2, .8);
+  gl.bindVertexArray(null);
+}
+
+// ================================================================
+//  入力
+// ================================================================
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Escape' && st.playing) pause(true);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+let noLock = false;
+function lock() {   // マウスを固定できない環境では、ドラッグで見回す
+  if (isTouch || noLock || !cv.requestPointerLock) return;
+  try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { noLock = true; }); } catch (e) { noLock = true; }
+}
+document.addEventListener('pointerlockerror', () => { noLock = true; });
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== cv && !(noLock && e.buttons && st.playing)) return;
+  inp.look[0] += e.movementX * .0023; inp.look[1] += e.movementY * .0023;
+});
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && st.playing && !st.won && !isTouch) pause(true); });
+cv.addEventListener('mousedown', () => { if (st.playing && !st.paused && document.pointerLockElement !== cv) lock(); });
+
+// タッチ：左で歩く、右で見回す
+const touches = {};
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !st.playing) return;
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  const left = e.clientX < innerWidth * .45;
+  touches[e.pointerId] = { kind: left ? 'move' : 'look', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+  if (left) { const s = $('stick'); s.hidden = false; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstElementChild.style.transform = ''; }
+});
+cv.addEventListener('pointermove', e => {
+  const t = touches[e.pointerId]; if (!t) return;
+  if (t.kind === 'look') { inp.look[0] += (e.clientX - t.x) * .0055; inp.look[1] += (e.clientY - t.y) * .0055; }
+  else {
+    let dx = e.clientX - t.x0, dy = e.clientY - t.y0; const l = Math.hypot(dx, dy), R = 55;
+    if (l > R) { dx *= R / l; dy *= R / l; }
+    inp.mx = dx / R; inp.mz = -dy / R; inp.run = l > R * 1.25;
+    $('stick').firstElementChild.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  t.x = e.clientX; t.y = e.clientY;
+});
+const endTouch = e => { const t = touches[e.pointerId]; if (!t) return; if (t.kind === 'move') { inp.mx = inp.mz = 0; inp.run = false; $('stick').hidden = true; } delete touches[e.pointerId]; };
+cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
+const holdBtn = (id, key) => {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); inp[key] = true; b.classList.add('on'); });
+  const up = e => { e.preventDefault(); inp[key] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+};
+holdBtn('bJump', 'jump'); holdBtn('bAct', 'act');
+$('bPause').addEventListener('pointerup', e => { e.preventDefault(); pause(true); });
+
+// ================================================================
+//  画面の切り替え
+// ================================================================
+function pause(on) {
+  if (st.won) return;
+  st.paused = on; $('pause').hidden = !on;
+  if (S.ctx) on ? S.ctx.suspend() : S.ctx.resume();
+  if (!on) lock();
+}
+function begin() {
+  S.init();
+  $('title').hidden = true; $('hud').hidden = false; $('touch').hidden = !isTouch;
+  st.playing = true;
+  lock();
+  say('ジャングルの奥、地図にない神殿の入口に立った。<br>奥に眠る黄金の像を持ち帰るのだ。', 6);
+  setTimeout(() => { if (!st.hallSeen) say(isTouch ? '左をなぞって歩く・右をなぞって見回す。大きく倒すと走る。' : 'W A S D で歩く。Shift を押したままで走る。スペースで跳ぶ。', 5); }, 6500);
+}
+function reset() {
+  for (const g of gems) g.got = false; keyItem.got = false;
+  lever.pulled = false; lever.a = .75; gate.y = gate.target = 0; door.y = door.target = 0;
+  for (const s of secrets) s.y = s.target = 0;
+  Object.assign(st, { gems: 0, key: false, lever: false, idol: false, won: false, dead: 0, t: 0, playT: 0, shake: 0, quake: 0, hallSeen: false, xMsg: 0, seenChasm: false, seenLow: false, seenCart: false, balTip: false, cartTip: false });
+  debris.length = 0; parts.length = 0; boulder.done = false;
+  $('keyic').hidden = true; $('timer').hidden = true; $('end').hidden = true;
+  setCheckpoint(cc(15), cc(24) - .3, 0); spawn(); gemsUI(); hpUI(); updGoal(); updMap();
+}
+$('start').addEventListener('click', begin);
+$('resume').addEventListener('click', () => pause(false));
+$('again').addEventListener('click', () => { reset(); lock(); say('もう一度、神殿の入口に立った。', 3); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && st.playing && !st.paused && !st.won) pause(true); });
+
+// ================================================================
+//  始まり
+// ================================================================
+let last = performance.now(), avg = 16;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (st.playing && !st.paused && !st.won) update(dt);
+  else if (!st.playing) { st.t += dt; P.yaw = Math.sin(st.t * .08) * .5; P.pitch = .12 + Math.sin(st.t * .05) * .05; }
+  render();
+  // 重い時は解像度を下げる
+  avg = avg * .95 + (now - (frame.p || now)) * .05; frame.p = now;
+  if (avg > 24 && scale > .55) { scale *= .92; avg = 16; } else if (avg < 14 && scale < 1) { scale = Math.min(1, scale * 1.04); avg = 16; }
+  requestAnimationFrame(frame);
+}
+if (!gl) { $('nogl').hidden = false; $('start').hidden = true; }
+else {
+  try { initGL(); } catch (e) { $('nogl').hidden = false; $('nogl').textContent = '3D の準備に失敗しました: ' + e.message; console.error(e); }
+  reset();
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
